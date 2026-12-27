@@ -24,7 +24,7 @@ export function NewThreadScreen(props: { project?: string; onBack: () => void; o
   const away = offline || !engine;
 
   // Another agent has other models, so its pick starts over.
-  const tune = (pick: TunePick) => setTuned((was) => (pick.agent !== undefined ? (pick.agent === null ? {} : { agent: pick.agent }) : { ...was, ...(pick.model ? { model: pick.model } : {}), ...(pick.effort ? { effort: pick.effort } : {}), ...(pick.boost === undefined ? {} : { boost: pick.boost ? (true as const) : undefined }) }));
+  const tune = (pick: TunePick) => setTuned((was) => (pick.agent !== undefined ? (pick.agent === null ? {} : { agent: pick.agent, ...(pick.model ? { model: pick.model } : {}), ...(pick.effort ? { effort: pick.effort } : {}) }) : { ...was, ...(pick.model ? { model: pick.model } : {}), ...(pick.effort ? { effort: pick.effort } : {}), ...(pick.boost === undefined ? {} : { boost: pick.boost ? (true as const) : undefined }) }));
 
   const go = async (reply: { text: string; research?: true; diagram?: true; photos?: string[] }): Promise<boolean> => {
     if (!project) return false;

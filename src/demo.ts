@@ -25,7 +25,7 @@ const PROJECTS: PhoneProject[] = [
 
 let tuned: { agent: string; model?: string; effort?: string; boost?: boolean } = { agent: "claude", model: "opus", effort: "medium" };
 const AGENTS: PhoneAgent[] = [
-  { id: "claude", name: "Claude Code", models: [{ id: "fable", name: "Fable 5.2" }, { id: "opus", name: "Opus 5.6" }, { id: "sonnet", name: "Sonnet 5.6" }], efforts: ["low", "medium", "high"], model: "opus", effort: "medium", boost: "ultracode" },
+  { id: "claude", name: "Claude Code", models: [{ id: "fable", name: "Fable 5.2", description: "Most capable" }, { id: "opus", name: "Opus 5.6", description: "Deep work" }, { id: "sonnet", name: "Sonnet 5.6", description: "Everyday work" }, { id: "haiku", name: "Haiku 5.5", description: "Fastest", more: true }, { id: "opus-old", name: "Opus 5.5", more: true }], efforts: ["low", "medium", "high", "xhigh", "max"], model: "opus", effort: "medium", boost: "ultracode" },
   { id: "codex", name: "Codex", models: [{ id: "gpt", name: "GPT" }], efforts: ["low", "high"], model: "gpt", boost: "fast" },
 ];
 

@@ -169,7 +169,7 @@ export type Chat = {
 };
 
 /** An agent a new thread can run on: one installed on the computer. */
-export type PhoneAgent = { id: string; name: string; models?: { id: string; name: string }[]; efforts?: string[]; model?: string; effort?: string; boost?: string };
+export type PhoneAgent = { id: string; name: string; models?: { id: string; name: string; description?: string; more?: true }[]; efforts?: string[]; model?: string; effort?: string; boost?: string };
 
 /** What a thread runs on. */
 export type PhoneTuning = { agent: string; model?: string; effort?: string; boost?: boolean };

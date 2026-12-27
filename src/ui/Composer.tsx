@@ -1,15 +1,15 @@
 // The reply box, after the desktop's composer: words, the chat's own `/`
 // commands, `@` for another thread, and research and diagram modes behind +.
 // What is typed is kept per thread, so leaving a chat loses nothing.
-import { ArrowUp, AtSign, Camera, GitFork, Image as ImageIcon, Plus, Search, Square, X, Zap } from "lucide-react-native";
+import { ArrowUp, AtSign, Camera, GitFork, Image as ImageIcon, Plus, Search, Square, X } from "lucide-react-native";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Image, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 
 import { MAX_PHOTOS, pickPhotos, takePhoto, type Photo } from "../photos";
 import { AgentMark, ProjectTile } from "./Marks";
-import { Sheet } from "./Sheet";
+import { ModelSheet, type Tuning, type TunePick } from "./ModelSheet";
 import { mono, radius, space, TOUCH, type, useTheme } from "../theme";
-import type { PhoneAgent, PhoneProject, PhoneThread } from "../wire";
+import type { PhoneProject, PhoneThread } from "../wire";
 import { tap } from "../touch";
 import { words as t } from "../words";
 
@@ -50,8 +50,7 @@ function Chip(props: { label: string; icon?: ReactNode; onRemove: () => void }) 
 /** What the box's model pill shows and offers. [agent] undefined leaves the pick to the computer. */
 /** Where a new thread works: its project, and in worktrees or the checkouts themselves. */
 export type Where = { projects: PhoneProject[]; picked?: string; local: boolean; onPick: (project: string) => void; onLocal: (local: boolean) => void };
-export type Tuning = { agents: PhoneAgent[]; agent?: string; model?: string; effort?: string; boost?: boolean; pickAgent: boolean };
-export type TunePick = { agent?: string | null; model?: string; effort?: string; boost?: boolean };
+export type { Tuning, TunePick } from "./ModelSheet";
 
 function RiseHead(props: { words: string }) {
   const { c } = useTheme();
@@ -203,64 +202,7 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
         <Text style={{ color: c.warning, fontSize: type.small, paddingHorizontal: space.sm }}>{props.fresh ? t.noSlash : props.commands.length > 0 ? t.noSuchCommand : t.noCommands}</Text>
       ) : null}
 
-      {tune && tuning ? (
-        <Sheet onClose={() => setTune(false)} title={t.tunePick}>
-          <View style={{ gap: space.xl }}>
-            {tuning.pickAgent || tuning.agents.length > 1 ? (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.md }}>
-                {[...(tuning.pickAgent ? [null] : []), ...tuning.agents].map((one) => {
-                  const on = one ? one.id === running?.id : !running;
-                  return (
-                    <Pressable key={one?.id ?? "default"} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => props.onTune?.({ agent: one?.id ?? null })} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.sm, height: 40, paddingHorizontal: space.lg, borderRadius: 20, borderWidth: 1, borderColor: on ? c.accent : c.border, backgroundColor: on ? c.accentSubtle : pressed ? c.raised : c.surface })}>
-                      {one ? <AgentMark id={one.id} size={16} /> : null}
-                      <Text style={{ color: on ? c.text : c.text2, fontSize: type.small, fontWeight: "600" }}>{one ? one.name : t.agentDefaultShort}</Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            ) : running ? (
-              <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-                <AgentMark id={running.id} size={18} />
-                <Text style={{ color: c.text, fontSize: type.base, fontWeight: "600" }}>{running.name}</Text>
-              </View>
-            ) : null}
-            {running?.models?.length ? (
-              <View style={{ gap: space.md }}>
-                <RiseHead words={t.tuneModel} />
-                <ScrollView style={{ maxHeight: 264, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface }}>
-                  {running.models.map((one) => (
-                    <RiseRow key={one.id} title={one.name} on={one.id === model} onPress={() => props.onTune?.({ model: one.id })} />
-                  ))}
-                </ScrollView>
-              </View>
-            ) : null}
-            {running?.efforts?.length ? (
-              <View style={{ gap: space.md }}>
-                <RiseHead words={t.tuneEffort} />
-                <View style={{ flexDirection: "row", padding: 3, gap: 3, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface }}>
-                  {running.efforts.map((one) => (
-                    <Pressable key={one} accessibilityRole="button" accessibilityState={{ selected: one === effort }} onPress={() => props.onTune?.({ effort: one })} style={{ flex: 1, height: 38, alignItems: "center", justifyContent: "center", borderRadius: radius.lg - 3, backgroundColor: one === effort ? c.raised : "transparent" }}>
-                      <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: one === effort ? c.text : c.text3, fontSize: type.small, fontWeight: one === effort ? "700" : "500" }}>{one[0]!.toUpperCase() + one.slice(1)}</Text>
-                    </Pressable>
-                  ))}
-                </View>
-              </View>
-            ) : null}
-            {extra ? (
-              <Pressable accessibilityRole="switch" accessibilityState={{ checked: tuning.boost === true }} onPress={() => props.onTune?.({ boost: !tuning.boost })} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.lg, minHeight: TOUCH + 8, paddingHorizontal: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: tuning.boost ? c.accent : c.border, backgroundColor: tuning.boost ? c.accentSubtle : pressed ? c.raised : c.surface })}>
-                <Zap size={17} color={tuning.boost ? c.accent : c.text2} />
-                <View style={{ flex: 1, gap: 1 }}>
-                  <Text style={{ color: c.text, fontSize: type.base, fontWeight: "600" }}>{extra.name}</Text>
-                  <Text numberOfLines={2} style={{ color: c.text3, fontSize: type.tiny }}>{tuning.boost ? extra.on : extra.off}</Text>
-                </View>
-                <View style={{ width: 42, height: 24, borderRadius: 12, padding: 2, backgroundColor: tuning.boost ? c.accent : c.borderStrong, alignItems: tuning.boost ? "flex-end" : "flex-start" }}>
-                  <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: "#fff" }} />
-                </View>
-              </Pressable>
-            ) : null}
-          </View>
-        </Sheet>
-      ) : null}
+      {tune && tuning ? <ModelSheet tuning={tuning} onPick={(pick) => props.onTune?.(pick)} onClose={() => setTune(false)} /> : null}
 
       <View style={{ backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderStrong, borderRadius: radius.xl + 8, paddingHorizontal: space.md, paddingTop: space.sm, paddingBottom: space.sm + 1, gap: space.sm }}>
         {draft.research || draft.diagram || draft.refs.length > 0 ? (

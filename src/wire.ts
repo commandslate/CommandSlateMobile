@@ -227,6 +227,11 @@ export type Act =
   | { verb: "sideAsk"; thread: string; text: string; side?: string }
   | { verb: "terms"; thread: string }
   | { verb: "term"; thread: string; term: string }
+  | { verb: "termOpen"; thread: string }
+  | { verb: "retitle"; thread: string }
+  | { verb: "prefs"; thread?: string }
+  | { verb: "prefSet"; pref: "rowFill" | "rowDensity" | "access" | "away" | "questions" | "diffBase" | "agent"; value: string | boolean | null; thread?: string }
+  | { verb: "termEnd"; thread: string; term: string }
   | { verb: "termType"; thread: string; term: string; text?: string; key?: TermKey }
   | { verb: "git"; thread: string }
   | { verb: "gitDo"; thread: string; repo: string; op: GitOp; message?: string }
@@ -242,7 +247,7 @@ export type PhoneRun = { id: string; title: string; at: string; byAgent: boolean
 export type GitOp = "commit" | "fetch" | "pull" | "push";
 /** One repo of a thread, where its agent works in it. */
 export type GitRepo = { id: string; name: string; branch?: string; upstream: boolean; ahead: number; behind: number; changed: number; added: number; removed: number; conflicts: number; error?: string };
-export type TermKey = "enter" | "tab" | "esc" | "up" | "down" | "left" | "right" | "ctrl-c" | "ctrl-d" | "ctrl-z" | "ctrl-l";
+export type TermKey = "enter" | "tab" | "shift-tab" | "esc" | "up" | "down" | "left" | "right" | "home" | "end" | "pgup" | "pgdn" | "backspace" | "delete" | `ctrl-${string}`;
 export type Term = { id: string; title: string; running: boolean; run: boolean };
 export type PullRequest = { number?: number; title: string; url?: string; state: "open" | "merged" | "closed"; draft: boolean; mergeRequest: boolean; author?: string; into?: string; review?: string; checks?: string };
 export type Requests = { name: string; branch?: string; note: string; requests: PullRequest[] };
@@ -251,6 +256,8 @@ export type CheckState = "failed" | "running" | "pending" | "passed" | "skipped"
 export type Checks = { name: string; branch: string; note: string; state?: CheckState; checks: { name: string; state: CheckState; optional?: true }[] };
 export type FileEntry = { name: string; dir: boolean; size?: number };
 export type PhoneFile = { kind: "text"; text: string; version: string } | { kind: "refused"; why: string };
-export type Done = { prs?: Requests[]; sides?: SideChat[]; terms?: Term[]; term?: { text: string; running: boolean }; checks?: Checks[]; folder?: { entries: FileEntry[]; cut: boolean }; file?: PhoneFile; saved?: { ok: true; version: string } | { ok: false; why: string }; git?: GitRepo[]; gitDone?: { ok: boolean; message: string }; runs?: PhoneRun[]; preview?: string; shown?: Shown; page?: ChatUpdate; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
+/** How one project's agents work, as the computer's settings hold it. */
+export type SpacePrefs = { access: "full" | "ask"; away: "wait" | "allow"; questions: boolean; diffBase: "remote" | "local"; agent: string | null };
+export type Done = { prefs?: { space?: SpacePrefs }; opened?: string; prs?: Requests[]; sides?: SideChat[]; terms?: Term[]; term?: { text: string; running: boolean }; checks?: Checks[]; folder?: { entries: FileEntry[]; cut: boolean }; file?: PhoneFile; saved?: { ok: true; version: string } | { ok: false; why: string }; git?: GitRepo[]; gitDone?: { ok: boolean; message: string }; runs?: PhoneRun[]; preview?: string; shown?: Shown; page?: ChatUpdate; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
 
 export type Answer = { dismissed: true } | { selected: string[]; freeText?: string };

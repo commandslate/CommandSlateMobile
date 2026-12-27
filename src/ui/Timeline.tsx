@@ -2,7 +2,7 @@
 // work folded behind one row, routine steps counted in clusters, a line per
 // sub-agent that opens its own chat, a workflow's card, and a card for each
 // file the agent showed.
-import { Bot, ChevronRight, FileText, Globe, Image as ImageIcon, Layers, Sparkles, SquareTerminal, Workflow, X } from "lucide-react-native";
+import { Bot, ChevronRight, FileText, Globe, Image as ImageIcon, Layers, Sparkles, SquareTerminal, Workflow } from "lucide-react-native";
 import { createContext, createElement, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ActivityIndicator, Image, Platform, Pressable, ScrollView, Text, View } from "react-native";
 

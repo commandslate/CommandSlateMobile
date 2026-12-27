@@ -1,13 +1,12 @@
 // What the desktop's chat draws beside the words: an agent's plan, the
 // agents it started, its goal, a usage limit, and how a turn went.
-import { Check, ChevronRight, Circle, CircleDot, Target } from "lucide-react-native";
+import { Check, Circle, CircleDot, Target } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
 import { radius, space, type, useTheme } from "../theme";
-import type { ChatGoal, ChatTodo, SubAgent, UsageLimit } from "../wire";
+import type { ChatGoal, ChatTodo, UsageLimit } from "../wire";
 import { words as t } from "../words";
-import { Markdown } from "./Markdown";
 import { Mark } from "./parts";
 
 /** 1m 5s, 2h 3m. */

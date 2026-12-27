@@ -1,6 +1,6 @@
-import { Archive, ArrowDown, ChevronLeft, ChevronRight, Ellipsis, Folder, GitBranch, GitPullRequest, MessagesSquare, SquareTerminal, Workflow, FileDiff, Pencil } from "lucide-react-native";
+import { Archive, ArrowDown, ChevronLeft, ChevronRight, Ellipsis, Folder, GitBranch, GitPullRequest, MessagesSquare, Sparkles, SquareTerminal, Workflow, FileDiff, Pencil } from "lucide-react-native";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentRef } from "react";
-import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Animated, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { NotDone } from "../client";
@@ -24,7 +24,7 @@ import type { Act, Chat, PhoneTuning } from "../wire";
 import { words as t } from "../words";
 
 /** What can be done to the thread itself: a sheet from the foot of the screen, then a box for a new name or a yes to archiving. */
-function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () => void; onGit: () => void; onFiles: () => void; onChecks: () => void; onPrs: () => void; onSides: () => void; onTerms: () => void; onRename: (title: string) => void; onArchive: () => void }) {
+function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () => void; onGit: () => void; onFiles: () => void; onChecks: () => void; onPrs: () => void; onSides: () => void; onTerms: () => void; onRetitle: () => void; onRename: (title: string) => void; onArchive: () => void }) {
   const { c } = useTheme();
   const [step, setStep] = useState<"menu" | "rename" | "archive">("menu");
   const [title, setTitle] = useState(props.title);
@@ -36,6 +36,7 @@ function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () =
           <SheetRow icon={<Folder size={17} color={c.text2} />} label={t.files} detail={t.filesAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onFiles} />
           <SheetRow icon={<GitBranch size={17} color={c.text2} />} label={t.git} detail={t.gitAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onGit} />
           <SheetRow icon={<Pencil size={17} color={c.text2} />} label={t.rename} onPress={() => setStep("rename")} />
+          <SheetRow icon={<Sparkles size={17} color={c.text2} />} label={t.retitle} detail={t.retitleAbout} onPress={props.onRetitle} />
           <SheetRow icon={<Workflow size={17} color={c.text2} />} label={t.checks} detail={t.checksAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onChecks} />
           <SheetRow icon={<GitPullRequest size={17} color={c.text2} />} label={t.prs} detail={t.prsAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onPrs} />
           <SheetRow icon={<SquareTerminal size={17} color={c.text2} />} label={t.terms} detail={t.termsAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onTerms} />
@@ -107,7 +108,7 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
   const [git, setGit] = useState(false);
   const [files, setFiles] = useState(false);
   const [checks, setChecks] = useState(false);
-  const [panel, setPanel] = useState<"prs" | "sides" | "terms" | null>(null);
+  const [panel, setPanel] = useState<"prs" | "sides" | "asked" | "terms" | null>(null);
   /** Asks, and says so when it did not go through; true when it did. */
   const ask = async (asked: Act): Promise<boolean> => {
     setRefused(null);
@@ -187,7 +188,7 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
         ) : null}
       </View>
       {panel === "prs" ? <RequestsSheet thread={thread} onClose={() => setPanel(null)} /> : null}
-      {panel === "sides" ? <SidesSheet thread={thread} onClose={() => setPanel(null)} /> : null}
+      {panel === "sides" || panel === "asked" ? <SidesSheet thread={thread} latest={panel === "asked"} onClose={() => setPanel(null)} /> : null}
       {panel === "terms" ? <TerminalsSheet thread={thread} onClose={() => setPanel(null)} /> : null}
       {checks ? <ChecksSheet thread={thread} onClose={() => setChecks(false)} /> : null}
       {files ? <FilesSheet thread={thread} onClose={() => setFiles(false)} /> : null}
@@ -203,6 +204,7 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
           onPrs={() => (setMenu(false), setPanel("prs"))}
           onSides={() => (setMenu(false), setPanel("sides"))}
           onTerms={() => (setMenu(false), setPanel("terms"))}
+          onRetitle={() => (setMenu(false), void ask({ verb: "retitle", thread }))}
           onRename={(title) => (setMenu(false), void ask({ verb: "rename", thread, title }))}
           onArchive={() => (setMenu(false), void ask({ verb: "archive", thread }).then((done) => done && props.onBack()))}
         />
@@ -276,7 +278,13 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
         ) : null}
         <RunBar thread={props.thread} working={chat?.working ?? false} steps={chat?.messages.length ?? 0} />
         {chat?.goal && chat.goal.status !== "complete" ? <GoalBar goal={chat.goal} /> : null}
-        {chat && !session.gone ? <Composer tuning={tuning ? { agents: session.agents.filter((one) => one.id === tuning.agent), agent: tuning.agent, model: tuning.model, effort: tuning.effort, boost: tuning.boost, pickAgent: false } : undefined} onTune={(pick) => void session.ask({ verb: "tune", thread, ...(pick.model ? { model: pick.model } : {}), ...(pick.effort ? { effort: pick.effort } : {}), ...(pick.boost === undefined ? {} : { boost: pick.boost }) }).then((done) => done.tuning && setTuning(done.tuning), (error) => setRefused(error instanceof NotDone && error.message ? t.notSent(error.message) : t.notSentUnknown))} thread={thread} working={chat.working} away={away} commands={chat.slashCommands ?? []} others={others} onPhoto={(data) => session.ask({ verb: "photo", data }).then((done) => done.photo ?? null, () => null)} onSend={(reply) => ask({ verb: "reply", thread, ...reply })} onStop={() => void ask({ verb: "stopTurn", thread })} /> : null}
+        {chat && !session.gone ? <Composer tuning={tuning ? { agents: session.agents.filter((one) => one.id === tuning.agent), agent: tuning.agent, model: tuning.model, effort: tuning.effort, boost: tuning.boost, pickAgent: false } : undefined} onTune={(pick) => void session.ask({ verb: "tune", thread, ...(pick.model ? { model: pick.model } : {}), ...(pick.effort ? { effort: pick.effort } : {}), ...(pick.boost === undefined ? {} : { boost: pick.boost }) }).then((done) => done.tuning && setTuning(done.tuning), (error) => setRefused(error instanceof NotDone && error.message ? t.notSent(error.message) : t.notSentUnknown))} thread={thread} working={chat.working} away={away} commands={chat.slashCommands ?? []} others={others} onPhoto={(data) => session.ask({ verb: "photo", data }).then((done) => done.photo ?? null, () => null)} onSend={(reply) => {
+          // `/btw` is a side chat, as on the computer: asked beside the thread, which never sees it.
+          const side = /^\/(?:btw|side)(?:\s+([\s\S]+))?$/.exec(reply.text.trim());
+          if (!side) return ask({ verb: "reply", thread, ...reply });
+          if (!side[1]) return (setPanel("sides"), Promise.resolve(true));
+          return ask({ verb: "sideAsk", thread, text: side[1].trim() }).then((done) => (done && setPanel("asked"), done));
+        }} onStop={() => void ask({ verb: "stopTurn", thread })} /> : null}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

@@ -14,7 +14,7 @@ import { Markdown } from "./Markdown";
 import { Button } from "./parts";
 import { Sheet } from "./Sheet";
 
-export function SidesSheet(props: { thread: string; onClose: () => void }) {
+export function SidesSheet(props: { thread: string; latest?: boolean; onClose: () => void }) {
   const { c } = useTheme();
   const { ask } = useSession();
   const [chats, setChats] = useState<SideChat[] | null>(null);
@@ -34,6 +34,13 @@ export function SidesSheet(props: { thread: string; onClose: () => void }) {
     [ask, props.thread],
   );
   useEffect(() => void read(), [read]);
+  // Opened by a question just asked: that side chat is the one to show.
+  const jumped = useRef(false);
+  useEffect(() => {
+    if (!props.latest || jumped.current || !chats?.length) return;
+    jumped.current = true;
+    setOpen(chats.at(-1)!.id);
+  }, [props.latest, chats]);
   // An answer comes as it is written.
   const answering = (chats ?? []).some((chat) => chat.exchanges.some((one) => one.state === "running"));
   useEffect(() => {

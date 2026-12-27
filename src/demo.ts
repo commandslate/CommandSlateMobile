@@ -1,12 +1,14 @@
 // Sample threads, for looking around with no computer paired. It answers
 // the same asks the real link does, from memory, and reaches nothing.
 import type { Link } from "./link";
-import type { Act, Chat, ChatMessage, News, PhoneAgent, PhoneProject, PhoneThread, SideChat } from "./wire";
+import type { Act, Chat, ChatMessage, News, PhoneAgent, PhoneProject, PhoneThread, SideChat, SpacePrefs, Term } from "./wire";
 
 const MIN = 60_000;
 const ago = (minutes: number) => new Date(Date.now() - minutes * MIN).toISOString();
 
 const demoSides: SideChat[] = [];
+const demoPrefs: SpacePrefs = { access: "full", away: "wait", questions: true, diffBase: "remote", agent: null };
+const demoTerms: Term[] = [{ id: "term1", title: "Terminal 1", running: true, run: false }, { id: "term2", title: "web dev", running: true, run: true }];
 const demoTerm: string[] = ["$ npm test", "", "> storefront@1.4.0 test", "> vitest run", "", " ✓ src/login.test.ts (3)", " ✓ src/cart.test.ts (7)", "", " Test Files  2 passed (2)", "$ "];
 let seq = 0;
 const say = (kind: ChatMessage["kind"], text: string, more: Partial<ChatMessage> = {}): ChatMessage => ({ id: `m${++seq}`, seq, kind, text, at: Date.now() - (100 - seq) * MIN, ...more });
@@ -212,7 +214,19 @@ export function demoLink(): Link {
         if (asked.verb === "sideAsk") demoSides.push({ id: "s" + (demoSides.length + 1), title: asked.text.slice(0, 40), exchanges: [{ id: "x1", question: asked.text, answer: "From the thread so far: the wait is on the **session cookie**, set in `login.ts`. Nothing else reads it before the redirect.", state: "answered" }] });
         return { sides: [...demoSides] };
       }
-      if (asked.verb === "terms") return { terms: [{ id: "term1", title: "Terminal", running: true, run: false }, { id: "term2", title: "web dev", running: true, run: true }] };
+      if (asked.verb === "prefs" || asked.verb === "prefSet") {
+        if (asked.verb === "prefSet" && asked.thread) Object.assign(demoPrefs, { [asked.pref]: asked.value ?? (asked.pref === "agent" ? null : demoPrefs[asked.pref as keyof typeof demoPrefs]) });
+        return asked.thread ? { prefs: { space: { ...demoPrefs } } } : { prefs: {} };
+      }
+      if (asked.verb === "termOpen") {
+        demoTerms.push({ id: "term" + Date.now(), title: "Terminal " + (demoTerms.filter((one) => !one.run).length + 1), running: true, run: false });
+        return { opened: demoTerms.at(-1)!.id, terms: [...demoTerms] };
+      }
+      if (asked.verb === "termEnd") {
+        demoTerms.splice(demoTerms.findIndex((one) => one.id === asked.term), 1);
+        return { terms: [...demoTerms] };
+      }
+      if (asked.verb === "terms") return { terms: [...demoTerms] };
       if (asked.verb === "term" || asked.verb === "termType") {
         if (asked.verb === "termType") demoTerm.push((asked.text ?? "") + (asked.key && asked.key !== "enter" ? `^${asked.key}` : ""), asked.text === "ls" ? "README.md  package.json  src" : "", "$ ");
         return { term: { text: demoTerm.join("\n").replace(/\$ \n/g, "$ "), running: true } };

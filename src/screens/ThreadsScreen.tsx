@@ -1,9 +1,8 @@
-import { Bell, BellOff, ChevronDown, ChevronRight, Folder, GitBranch, GitPullRequest, Moon, Timer, LogOut, MessageSquare, MessagesSquare, Plus, Search, SquarePen } from "lucide-react-native";
+import { ChevronDown, ChevronRight, GitBranch, GitPullRequest, Moon, Timer, MessagesSquare, Plus, Search } from "lucide-react-native";
 import { useMemo, useState, type ReactNode } from "react";
-import { Alert, Platform, Pressable, ScrollView, SectionList, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, SectionList, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { canAlert } from "../alerts";
 import { span } from "../ui/ChatParts";
 import { AgentMark, ProjectTile } from "../ui/Marks";
 import { TAB_BAR_SPACE, TabBar, type Tab } from "../ui/TabBar";
@@ -135,9 +134,7 @@ function Row(props: { thread: PhoneThread; rows: Rows; now: number; inProject: b
         paddingRight: space.lg,
         marginBottom: rows.fill === "none" ? 0 : rows.density === "compact" ? 3 : 5,
         borderRadius: radius.lg,
-        borderLeftWidth: 3,
-        borderLeftColor: edge,
-        ...(card ? { borderTopWidth: 1, borderRightWidth: 1, borderBottomWidth: 1, borderTopColor: c.border, borderRightColor: c.border, borderBottomColor: c.border } : {}),
+        ...(card ? { borderWidth: 1, borderColor: c.border } : {}),
         backgroundColor: pressed ? c.raised : fill,
       })}
     >
@@ -175,9 +172,7 @@ type Part = { key: string; title: string; project: boolean; id?: string; count: 
 /** Every open thread: those waiting on the operator first, then each project's, as the desktop's side rail has them. */
 export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: (project?: string) => void; onTab: (tab: Tab) => void }) {
   const { c } = useTheme();
-  const { threads, projects, rows, offline, engine, demo, alerts, setAlerts } = useSession();
-  const [alertsRefused, setAlertsRefused] = useState(false);
-  const bell = () => void setAlerts(!alerts).then((done) => setAlertsRefused(!done));
+  const { threads, projects, rows, offline, engine, demo } = useSession();
   const [now] = useState(Date.now);
   const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
   /** The project the rail shows alone; null for every thread. */

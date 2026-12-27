@@ -33,7 +33,27 @@ export type ChatMessage = {
   resolvedAt?: number;
   cancelled?: boolean;
   operatorAnswers?: { question: string; answer: string }[];
+  fatal?: boolean;
+  limit?: boolean;
+  auth?: boolean;
+  compacting?: boolean;
+  turnId?: string;
+  diffStat?: { added: number; removed: number };
+  plan?: ChatTodo[];
+  planUpdate?: boolean;
+  threadRefs?: { threadId: string; title: string }[];
+  switched?: { provider: string; model?: string; effort?: string };
+  handoff?: { from: string; to: string };
+  forkedFrom?: { threadId: string; title: string };
+  brought?: { kind: "side" | "fork"; title: string };
 };
+
+export type ChatTodo = { text: string; status: "pending" | "inProgress" | "completed"; activeForm?: string };
+export type TurnEnd = { endedAt: number; outputTokens?: number };
+export type UsageLimit = { status: "allowed" | "warning" | "reached"; resetsAt?: number; resetLabel?: string; window?: string; phase?: string };
+export type ChatGoal = { objective: string; status: "pursuing" | "paused" | "blocked" | "complete"; note?: string; elapsedMs: number };
+/** An agent the thread's agent started. */
+export type SubAgent = { id: string; messageId?: string; name?: string; description?: string; prompt?: string; answer?: string; model?: string; status: string; startedAt?: number; endedAt?: number; lastActivity?: string; toolCalls: number; tokens?: number; todos?: ChatTodo[] };
 
 export type ToolApproval = {
   requestId: string;
@@ -71,6 +91,11 @@ export type ChatUpdate = {
   queued?: QueuedTurn[] | null;
   repoRequest?: { repo: string } | null;
   slashCommands?: string[] | null;
+  turns?: TurnEnd[] | null;
+  turnOutputTokens?: number | null;
+  usageLimit?: UsageLimit | null;
+  goal?: ChatGoal | null;
+  subAgents?: SubAgent[] | null;
 };
 
 /** A project a thread can be started in. Its id is the computer's own; an empty name is the home of threads with no project. */
@@ -89,6 +114,11 @@ export type Chat = {
   repoRequest?: { repo: string };
   /** The `/` commands this chat offers a phone, without the slash. */
   slashCommands?: string[];
+  turns?: TurnEnd[];
+  turnOutputTokens?: number;
+  usageLimit?: UsageLimit;
+  goal?: ChatGoal;
+  subAgents?: SubAgent[];
   sync?: { epoch: number; version: number; cursor?: string };
 };
 

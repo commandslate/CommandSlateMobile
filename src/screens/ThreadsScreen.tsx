@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { canAlert } from "../alerts";
 import { ProjectTile } from "../ui/Marks";
+import { TabBar, type Tab } from "../ui/TabBar";
 import { useSession } from "../session";
 import { radius, space, TOUCH, type, useTheme } from "../theme";
 import { Banner, Mark } from "../ui/parts";
@@ -89,7 +90,7 @@ const RAIL = 64;
 type Part = { key: string; title: string; project: boolean; id?: string; count: number; data: PhoneThread[] };
 
 /** Every open thread: those waiting on the operator first, then each project's, as the desktop's side rail has them. */
-export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: (project?: string) => void; onLeave: () => void }) {
+export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: (project?: string) => void; onTab: (tab: Tab) => void }) {
   const { c } = useTheme();
   const { threads, projects, offline, engine, demo, alerts, setAlerts } = useSession();
   const [alertsRefused, setAlertsRefused] = useState(false);
@@ -129,13 +130,6 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
       return next;
     });
 
-  const leave = () => {
-    if (demo) return props.onLeave();
-    // The web has no alert with buttons; its own confirm stands in.
-    if (Platform.OS === "web") return void (globalThis.confirm?.(t.forgetAsk) && props.onLeave());
-    Alert.alert(t.forget, t.forgetAsk, [{ text: t.cancel, style: "cancel" }, { text: t.forgetYes, style: "destructive", onPress: props.onLeave }]);
-  };
-
   return (
     <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: c.list }}>
       {demo ? <Banner tone="note" words={t.demoBanner} /> : offline ? <Banner words={t.offline} /> : engine ? null : <Banner words={t.engineRestarting} />}
@@ -167,21 +161,7 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
               {shown === null ? t.threads : shown || t.noProject}
             </Text>
             <View style={{ flex: 1 }} />
-            {projects.length > 0 ? (
-              <Pressable accessibilityRole="button" accessibilityLabel={t.newThread} hitSlop={8} onPress={() => props.onNew()} style={({ pressed }) => ({ width: TOUCH, height: TOUCH, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
-                <SquarePen size={20} color={c.text} />
-              </Pressable>
-            ) : null}
-            {canAlert && !demo ? (
-              <Pressable accessibilityRole="switch" accessibilityState={{ checked: alerts }} accessibilityLabel={alerts ? t.alertsOff : t.alertsOn} hitSlop={8} onPress={bell} style={({ pressed }) => ({ width: TOUCH, height: TOUCH, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
-                {alerts ? <Bell size={20} color={c.accent} /> : <BellOff size={20} color={c.text3} />}
-              </Pressable>
-            ) : null}
-            <Pressable accessibilityRole="button" accessibilityLabel={demo ? t.leaveDemo : t.forget} hitSlop={8} onPress={leave} style={({ pressed }) => ({ width: TOUCH, height: TOUCH, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
-              <LogOut size={20} color={c.text3} />
-            </Pressable>
           </View>
-          {alertsRefused ? <Text accessibilityRole="alert" style={{ color: c.warning, fontSize: type.small, lineHeight: 19, paddingBottom: space.md, paddingHorizontal: space.sm }}>{t.alertsRefused}</Text> : null}
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: TOUCH, paddingHorizontal: space.lg, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: radius.xl }}>
             <Search size={16} color={c.text3} />
             <TextInput value={query} onChangeText={setQuery} placeholder={t.search} accessibilityLabel={t.search} placeholderTextColor={c.textOff} autoCapitalize="none" autoCorrect={false} returnKeyType="search" style={{ flex: 1, color: c.text, fontSize: type.base, paddingVertical: 0 }} />
@@ -218,6 +198,7 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
         renderItem={({ item, index, section }) => <Row thread={item} now={now} first={index === 0} last={index === section.data.length - 1} inProject={section.project || shown !== null} onOpen={() => props.onOpen(item.id)} />}
       />
       </View>
+      <TabBar at="threads" waiting={(threads ?? []).filter((one) => one.waiting).length} canNew={projects.length > 0} onTab={props.onTab} onNew={() => props.onNew(projects.find((one) => one.name === shown)?.id)} />
     </SafeAreaView>
   );
 }

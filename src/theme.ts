@@ -1,6 +1,8 @@
 // The desktop app's own look: Default's two sides, Carbon in the dark and
 // Light in the light, with its spacing, corners and type sizes. The values
 // are the desktop's `--cs-*` tokens; a change there is copied here by hand.
+import * as SecureStore from "expo-secure-store";
+import { useSyncExternalStore } from "react";
 import { Platform, useColorScheme } from "react-native";
 
 export type Colors = {
@@ -86,7 +88,29 @@ export const TOUCH = 44;
 
 export type Theme = { dark: boolean; c: Colors };
 
+/** How the app looks: as the phone does, or one side always. */
+export type Look = "system" | "light" | "dark";
+const LOOK_KEY = "cs.look";
+let look: Look = "system";
+const lookers = new Set<() => void>();
+const heed = (next: Look) => {
+  look = next;
+  for (const tell of lookers) tell();
+};
+// The keychain answers after the first frame; the phone's own look stands until then.
+if (Platform.OS !== "web") void SecureStore.getItemAsync(LOOK_KEY).then((kept) => (kept === "light" || kept === "dark") && heed(kept), () => undefined);
+
+export function setLook(next: Look): void {
+  heed(next);
+  if (Platform.OS !== "web") void SecureStore.setItemAsync(LOOK_KEY, next).catch(() => undefined);
+}
+
+const watchLook = (tell: () => void) => (lookers.add(tell), () => void lookers.delete(tell));
+export const useLook = (): Look => useSyncExternalStore(watchLook, () => look, () => look);
+
 export function useTheme(): Theme {
-  const dark = useColorScheme() !== "light";
+  const picked = useLook();
+  const system = useColorScheme() !== "light";
+  const dark = picked === "system" ? system : picked === "dark";
   return { dark, c: dark ? carbon : light };
 }

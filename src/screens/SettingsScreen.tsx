@@ -1,0 +1,108 @@
+import { Check, LogOut } from "lucide-react-native";
+import { useState, type ReactNode } from "react";
+import { Alert, Platform, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+import { version } from "../../package.json";
+import { canAlert } from "../alerts";
+import type { Computer } from "../client";
+import { useSession } from "../session";
+import { radius, setLook, space, TOUCH, type, useLook, useTheme, type Look } from "../theme";
+import { AgentMark, ProjectTile } from "../ui/Marks";
+import { Banner } from "../ui/parts";
+import { TabBar, type Tab } from "../ui/TabBar";
+import { words as t } from "../words";
+
+function Group(props: { title: string; note?: string; children: ReactNode }) {
+  const { c } = useTheme();
+  return (
+    <View style={{ gap: space.md }}>
+      <Text style={{ color: c.text3, fontSize: type.small, fontWeight: "600", paddingHorizontal: space.sm }}>{props.title}</Text>
+      <View style={{ borderRadius: radius.xl, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, overflow: "hidden" }}>{props.children}</View>
+      {props.note ? <Text style={{ color: c.textOff, fontSize: type.tiny, lineHeight: 17, paddingHorizontal: space.sm }}>{props.note}</Text> : null}
+    </View>
+  );
+}
+
+function Line(props: { first?: boolean; title: string; value?: string; icon?: ReactNode; end?: ReactNode; danger?: boolean; onPress?: () => void }) {
+  const { c } = useTheme();
+  return (
+    <Pressable disabled={!props.onPress} accessibilityRole={props.onPress ? "button" : undefined} onPress={props.onPress} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.lg, minHeight: TOUCH + 4, paddingHorizontal: space.xl, paddingVertical: space.md, borderTopWidth: props.first ? 0 : 1, borderTopColor: c.border, backgroundColor: pressed ? c.raised : "transparent" })}>
+      {props.icon}
+      <Text numberOfLines={1} style={{ flexShrink: 1, color: props.danger ? c.danger : c.text, fontSize: type.base }}>
+        {props.title}
+      </Text>
+      <View style={{ flex: 1 }} />
+      {props.value ? (
+        <Text numberOfLines={1} selectable style={{ flexShrink: 1, color: c.text3, fontSize: type.small, textAlign: "right" }}>
+          {props.value}
+        </Text>
+      ) : null}
+      {props.end}
+    </Pressable>
+  );
+}
+
+/** The app's settings: the computer it is paired with, alerts, how it looks, and what the computer has. */
+export function SettingsScreen(props: { computer: Computer | null; onTab: (tab: Tab) => void; onNew: () => void; onLeave: () => void }) {
+  const { c } = useTheme();
+  const { demo, offline, engine, alerts, setAlerts, agents, projects, threads } = useSession();
+  const look = useLook();
+  const [refused, setRefused] = useState(false);
+  const waiting = (threads ?? []).filter((one) => one.waiting).length;
+  const leave = () => {
+    if (demo) return props.onLeave();
+    // The web has no alert with buttons; its own confirm stands in.
+    if (Platform.OS === "web") return void (globalThis.confirm?.(t.forgetAsk) && props.onLeave());
+    Alert.alert(t.forget, t.forgetAsk, [{ text: t.cancel, style: "cancel" }, { text: t.forgetYes, style: "destructive", onPress: props.onLeave }]);
+  };
+  const looks: [Look, string][] = [["system", t.lookSystem], ["light", t.lookLight], ["dark", t.lookDark]];
+  const named = projects.filter((one) => one.name);
+
+  return (
+    <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: c.list }}>
+      {demo ? <Banner tone="note" words={t.demoBanner} /> : offline ? <Banner words={t.offline} /> : engine ? null : <Banner words={t.engineRestarting} />}
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: space.xl, gap: space.xxl, paddingBottom: space.xxl * 2 }}>
+        <Text accessibilityRole="header" style={{ color: c.text, fontSize: type.headline, fontWeight: "600" }}>
+          {t.settings}
+        </Text>
+
+        <Group title={t.setComputer}>
+          {props.computer ? <Line first title={t.setAddress} value={props.computer.address} /> : null}
+          <Line first={!props.computer} title={t.setVia} value={demo ? t.viaDemo : props.computer?.pin ? t.viaLan : t.viaTailscale} />
+          <Line title={t.setState} value={demo ? t.viaDemo : offline ? t.stateOff : engine ? t.stateOn : t.stateRestart} />
+          <Line danger title={demo ? t.leaveDemo : t.forget} end={<LogOut size={18} color={c.danger} />} onPress={leave} />
+        </Group>
+
+        <Group title={t.setAlerts} note={!canAlert ? t.setAlertsNone : refused ? t.alertsRefused : t.setAlertsNote}>
+          <Line first title={t.alertsChannel} end={<Switch accessibilityLabel={alerts ? t.alertsOff : t.alertsOn} disabled={!canAlert || demo} value={alerts} onValueChange={(on) => void setAlerts(on).then((done) => setRefused(!done))} trackColor={{ true: c.accent, false: c.borderStrong }} />} />
+        </Group>
+
+        <Group title={t.setLook}>
+          {looks.map(([id, label], index) => (
+            <Line key={id} first={index === 0} title={label} end={look === id ? <Check size={18} color={c.accent} /> : null} onPress={() => setLook(id)} />
+          ))}
+        </Group>
+
+        <Group title={t.setAgents} note={agents.length === 0 ? t.setAgentsNone : undefined}>
+          {agents.map((one, index) => (
+            <Line key={one.id} first={index === 0} icon={<AgentMark id={one.id} size={20} />} title={one.name} value={one.models?.length ? t.modelsCount(one.models.length) : undefined} />
+          ))}
+        </Group>
+
+        {named.length > 0 ? (
+          <Group title={t.setProjects}>
+            {named.map((one, index) => (
+              <Line key={one.id} first={index === 0} icon={<ProjectTile project={one} size={24} />} title={one.name} value={one.repos ? t.reposCount(one.repos.length) : undefined} />
+            ))}
+          </Group>
+        ) : null}
+
+        <Group title={t.setAbout}>
+          <Line first title={t.appName} value={`${t.setVersion} ${version}`} />
+        </Group>
+      </ScrollView>
+      <TabBar at="settings" waiting={waiting} canNew={projects.length > 0} onTab={props.onTab} onNew={props.onNew} />
+    </SafeAreaView>
+  );
+}

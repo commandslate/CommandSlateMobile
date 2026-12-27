@@ -6,9 +6,9 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Image, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 
 import { MAX_PHOTOS, pickPhotos, takePhoto, type Photo } from "../photos";
-import { AgentMark } from "./Marks";
+import { AgentMark, ProjectTile } from "./Marks";
 import { mono, radius, space, TOUCH, type, useTheme } from "../theme";
-import type { PhoneAgent, PhoneThread } from "../wire";
+import type { PhoneAgent, PhoneProject, PhoneThread } from "../wire";
 import { words as t } from "../words";
 
 /** The most threads one message refers to: the computer's own cap. */
@@ -46,6 +46,8 @@ function Chip(props: { label: string; icon?: ReactNode; onRemove: () => void }) 
 }
 
 /** What the box's model pill shows and offers. [agent] undefined leaves the pick to the computer. */
+/** Where a new thread works: its project, and in worktrees or the checkouts themselves. */
+export type Where = { projects: PhoneProject[]; picked?: string; local: boolean; onPick: (project: string) => void; onLocal: (local: boolean) => void };
 export type Tuning = { agents: PhoneAgent[]; agent?: string; model?: string; effort?: string; boost?: boolean; pickAgent: boolean };
 export type TunePick = { agent?: string | null; model?: string; effort?: string; boost?: boolean };
 
@@ -88,7 +90,7 @@ function RiseRow(props: { title: string; note?: string; code?: boolean; icon?: R
  * threads a message can refer to. Send queues behind a running turn; Stop is
  * always there while one runs.
  */
-export function Composer(props: { thread: string; working: boolean; away: boolean; commands: string[]; others: PhoneThread[]; fresh?: boolean; placeholder?: string; tuning?: Tuning; onTune?: (pick: TunePick) => void; onPhoto: (data: string) => Promise<string | null>; onSend: (reply: Reply) => Promise<boolean>; onStop: () => void }) {
+export function Composer(props: { thread: string; working: boolean; away: boolean; commands: string[]; others: PhoneThread[]; fresh?: boolean; placeholder?: string; tuning?: Tuning; onTune?: (pick: TunePick) => void; where?: Where; onPhoto: (data: string) => Promise<string | null>; onSend: (reply: Reply) => Promise<boolean>; onStop: () => void }) {
   const { c } = useTheme();
   const { thread } = props;
   const [draft, setDraft] = useState<Draft>(() => drafts.get(thread) ?? EMPTY);
@@ -97,6 +99,9 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
   const [note, setNote] = useState<string | null>(null);
   const [tune, setTune] = useState(false);
   const tuning = props.tuning;
+  const { where } = props;
+  const [place, setPlace] = useState(false);
+  const here = where?.projects.find((one) => one.id === where.picked);
   const running = tuning?.agents.find((one) => one.id === tuning.agent);
   const model = tuning?.model ?? running?.model;
   const effort = tuning?.effort ?? running?.effort;
@@ -149,6 +154,17 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
   return (
     <View style={{ borderTopWidth: 1, borderTopColor: c.border, backgroundColor: c.bg, paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md, gap: space.md }}>
       {note ? <Text style={{ color: c.warning, fontSize: type.small, paddingHorizontal: space.sm }}>{note}</Text> : null}
+      {place && where ? (
+        <Rise>
+          <RiseHead words={t.newThreadWhere} />
+          {where.projects.map((one) => (
+            <RiseRow key={one.id} title={one.name || t.noProject} icon={<ProjectTile project={one} size={22} />} on={one.id === where.picked} onPress={() => (where.onPick(one.id), setPlace(false))} />
+          ))}
+          {here?.repos?.length ? <RiseHead words={t.newThreadHow} /> : null}
+          {here?.repos?.length ? <RiseRow title={t.worktree} note={t.worktreeNote} on={!where.local} onPress={() => where.onLocal(false)} /> : null}
+          {here?.repos?.length ? <RiseRow title={t.inPlace} note={t.inPlaceNote} on={where.local} onPress={() => where.onLocal(true)} /> : null}
+        </Rise>
+      ) : null}
       {tune && tuning ? (
         <Rise>
           {tuning.pickAgent ? <RiseHead words={t.tuneAgent} /> : null}
@@ -232,11 +248,19 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
           style={{ minHeight: 46, maxHeight: 180, color: c.text, fontSize: 17, lineHeight: 24, paddingTop: 10, paddingBottom: 8, paddingHorizontal: space.md }}
         />
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-          <Pressable accessibilityRole="button" accessibilityLabel={t.plus} accessibilityState={{ expanded: plus }} hitSlop={6} disabled={props.away} onPress={() => (setTune(false), setPlus((was) => !was))} style={({ pressed }) => ({ ...round, borderWidth: 1, borderColor: c.border, backgroundColor: plus ? c.raised : "transparent", opacity: props.away ? 0.4 : pressed ? 0.6 : 1 })}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t.plus} accessibilityState={{ expanded: plus }} hitSlop={6} disabled={props.away} onPress={() => (setTune(false), setPlace(false), setPlus((was) => !was))} style={({ pressed }) => ({ ...round, borderWidth: 1, borderColor: c.border, backgroundColor: plus ? c.raised : "transparent", opacity: props.away ? 0.4 : pressed ? 0.6 : 1 })}>
             <Plus size={18} color={c.text2} style={{ transform: [{ rotate: plus ? "45deg" : "0deg" }] }} />
           </Pressable>
+          {where && here ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={t.newThreadWhere} accessibilityState={{ expanded: place }} hitSlop={6} onPress={() => (setPlus(false), setTune(false), setPlace((was) => !was))} style={({ pressed }) => ({ flexShrink: 1, height: 36, flexDirection: "row", alignItems: "center", gap: space.md, paddingLeft: space.md, paddingRight: space.lg, borderRadius: 18, borderWidth: 1, borderColor: c.border, backgroundColor: place ? c.raised : "transparent", opacity: pressed ? 0.6 : 1 })}>
+              <ProjectTile project={here} size={20} />
+              <Text numberOfLines={1} style={{ flexShrink: 1, color: c.text2, fontSize: type.small, fontWeight: "600" }}>
+                {here.name || t.noProject}
+              </Text>
+            </Pressable>
+          ) : null}
           {pill ? (
-            <Pressable accessibilityRole="button" accessibilityLabel={t.tunePick} accessibilityState={{ expanded: tune }} hitSlop={6} disabled={props.away} onPress={() => (setPlus(false), setTune((was) => !was))} style={({ pressed }) => ({ flexShrink: 1, height: 36, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg, borderRadius: 18, borderWidth: 1, borderColor: c.border, backgroundColor: tune ? c.raised : "transparent", opacity: props.away ? 0.4 : pressed ? 0.6 : 1 })}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t.tunePick} accessibilityState={{ expanded: tune }} hitSlop={6} disabled={props.away} onPress={() => (setPlus(false), setPlace(false), setTune((was) => !was))} style={({ pressed }) => ({ flexShrink: 1, height: 36, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg, borderRadius: 18, borderWidth: 1, borderColor: c.border, backgroundColor: tune ? c.raised : "transparent", opacity: props.away ? 0.4 : pressed ? 0.6 : 1 })}>
               {running ? <AgentMark id={running.id} size={15} /> : null}
               <Text numberOfLines={1} style={{ flexShrink: 1, color: c.text2, fontSize: type.small, fontWeight: "600" }}>
                 {pill}

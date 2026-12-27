@@ -1,10 +1,12 @@
 import { ChevronRight } from "lucide-react-native";
 import { memo, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, Share, Text, View } from "react-native";
 
 import { mono, radius, space, type, useTheme } from "../theme";
 import type { ChatMessage } from "../wire";
 import { words as t } from "../words";
+import { AgentMark } from "./Marks";
+import { Plan } from "./ChatParts";
 import { Code, Markdown } from "./Markdown";
 
 /** A tool's name as a person reads it: `mcp__server__tool` is the server's tool. */
@@ -14,7 +16,20 @@ export function toolName(tool: string): string {
 }
 
 /** One line of work, opened for what it ran, changed and got back. */
-function Step(props: { verb: string; detail?: string; state?: string | null; failed?: boolean; children?: React.ReactNode }) {
+/** A line across the chat for something that happened to it, not in it. */
+function Marker(props: { words: string; icon?: React.ReactNode }) {
+  const { c } = useTheme();
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
+      <View style={{ flex: 1, height: 1, backgroundColor: c.border }} />
+      {props.icon}
+      <Text style={{ flexShrink: 1, color: c.text3, fontSize: type.tiny, fontWeight: "600" }}>{props.words}</Text>
+      <View style={{ flex: 1, height: 1, backgroundColor: c.border }} />
+    </View>
+  );
+}
+
+function Step(props: { verb: string; detail?: string; state?: string | null; failed?: boolean; stat?: { added: number; removed: number }; children?: React.ReactNode }) {
   const { c } = useTheme();
   const [open, setOpen] = useState(false);
   const more = !!props.children;
@@ -29,6 +44,11 @@ function Step(props: { verb: string; detail?: string; state?: string | null; fai
         ) : (
           <View style={{ flex: 1 }} />
         )}
+        {props.stat ? (
+          <Text style={{ fontSize: type.tiny, fontFamily: mono, fontVariant: ["tabular-nums"] }}>
+            <Text style={{ color: c.success }}>+{props.stat.added}</Text> <Text style={{ color: c.danger }}>-{props.stat.removed}</Text>
+          </Text>
+        ) : null}
         {props.state ? <Text style={{ color: props.failed ? c.danger : c.textOff, fontSize: type.tiny }}>{props.state}</Text> : null}
         {more ? <ChevronRight size={14} color={c.textOff} style={{ transform: [{ rotate: open ? "90deg" : "0deg" }] }} /> : null}
       </Pressable>
@@ -39,12 +59,14 @@ function Step(props: { verb: string; detail?: string; state?: string | null; fai
 
 function ToolStep(props: { message: ChatMessage }) {
   const { c } = useTheme();
-  const { text, detail, diff, result, tool, resolvedAt, resultIsError, operatorAnswers } = props.message;
+  const { text, detail, diff, result, tool, resolvedAt, resultIsError, operatorAnswers, diffStat, plan } = props.message;
+  // A plan is drawn whole, in the open: it is what the agent means to do.
+  if (plan?.length) return <Plan todos={plan} />;
   const failed = !!resultIsError && !operatorAnswers;
   const state = failed ? t.failed : resolvedAt === undefined && result === undefined ? t.running : null;
   const more = !!(diff || result || detail || operatorAnswers);
   return (
-    <Step verb={text || (tool ? toolName(tool) : "")} detail={detail} state={state} failed={failed}>
+    <Step verb={text || (tool ? toolName(tool) : "")} detail={detail} state={state} failed={failed} stat={diffStat}>
       {more ? (
         <View style={{ gap: space.md }}>
           {detail ? <Code text={detail} /> : null}
@@ -64,19 +86,39 @@ function ToolStep(props: { message: ChatMessage }) {
 /** One message or step of a chat. */
 export const Message = memo(function Message(props: { message: ChatMessage }) {
   const { c } = useTheme();
-  const { kind, text, cancelled } = props.message;
+  const { kind, text, cancelled, switched, handoff, forkedFrom, brought, threadRefs, auth, limit, compacting } = props.message;
+  const share = () => void Share.share({ message: text }).catch(() => undefined);
+  if (switched) return <Marker icon={<AgentMark id={switched.provider} size={13} />} words={t.switchedTo([switched.model, switched.effort].filter(Boolean).join(" · ") || switched.provider)} />;
+  if (handoff) return <Marker words={t.handedOff(handoff.from, handoff.to)} />;
+  if (forkedFrom) return <Marker words={t.forkedFrom(forkedFrom.title)} />;
+  if (brought) return <Marker words={t.broughtIn(brought.title)} />;
   switch (kind) {
     case "user":
     case "relay":
       return (
-        <View accessibilityLabel={t.you} style={{ alignSelf: "flex-end", maxWidth: "88%", backgroundColor: c.raised, borderRadius: radius.xl, borderWidth: 1, borderColor: c.border, paddingVertical: space.md + 2, paddingHorizontal: space.lg + 2 }}>
-          <Text selectable style={{ color: c.text, fontSize: type.base, lineHeight: 22 }}>
+        <Pressable accessibilityLabel={t.you} accessibilityHint={t.share} onLongPress={share} delayLongPress={350} style={{ alignSelf: "flex-end", maxWidth: "88%", gap: space.md }}>
+        <View style={{ backgroundColor: c.raised, borderRadius: radius.xl, borderWidth: 1, borderColor: c.border, paddingVertical: space.md + 2, paddingHorizontal: space.lg + 2 }}>
+          <Text style={{ color: c.text, fontSize: type.base, lineHeight: 22 }}>
             {text}
           </Text>
         </View>
+        {threadRefs?.length ? (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: space.sm }}>
+            {threadRefs.map((ref) => (
+              <Text key={ref.threadId} numberOfLines={1} style={{ maxWidth: 220, color: c.text2, fontSize: type.tiny, fontWeight: "600", paddingHorizontal: space.md, paddingVertical: 3, borderRadius: radius.pill, borderWidth: 1, borderColor: c.border }}>
+                @ {ref.title}
+              </Text>
+            ))}
+          </View>
+        ) : null}
+        </Pressable>
       );
     case "assistant":
-      return <Markdown text={text} />;
+      return (
+        <Pressable accessibilityHint={t.share} onLongPress={share} delayLongPress={450}>
+          <Markdown text={text} />
+        </Pressable>
+      );
     case "thinking":
       return text.trim() === "" ? null : (
         <Step verb={t.thinking}>
@@ -88,8 +130,8 @@ export const Message = memo(function Message(props: { message: ChatMessage }) {
     case "tool":
       return <ToolStep message={props.message} />;
     case "error":
-      return <Text style={{ color: cancelled ? c.text3 : c.danger, fontSize: type.small }}>{cancelled ? t.stopped : text}</Text>;
+      return <Text style={{ color: cancelled ? c.text3 : limit ? c.warning : c.danger, fontSize: type.small, lineHeight: 19 }}>{cancelled ? t.stopped : auth ? t.signInNeeded : text}</Text>;
     case "compaction":
-      return <Text style={{ color: c.text3, fontSize: type.small, textAlign: "center" }}>{t.compacted}</Text>;
+      return <Marker words={compacting ? t.compacting : t.compacted} />;
   }
 });

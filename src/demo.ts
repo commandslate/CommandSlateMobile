@@ -38,14 +38,18 @@ function sample(): { threads: PhoneThread[]; chats: Map<string, Chat> } {
     messages: [
       say("user", "The login test fails about one run in five on CI. Can you find out why and fix it?"),
       say("thinking", "A test that fails some of the time usually waits on something it does not control: a timer, the network or the order things finish in."),
+      say("tool", "Plan", { tool: "TodoWrite", resolvedAt: Date.now(), plan: [{ text: "Find why the test is flaky", status: "completed" }, { text: "Replace the fixed waits", status: "inProgress", activeForm: "Replacing the fixed waits" }, { text: "Run it 30 times", status: "pending" }] }),
       say("tool", "Read", { tool: "Read", detail: "tests/login.spec.ts", resolvedAt: Date.now(), result: "142 lines" }),
       say("tool", "Search", { tool: "Grep", detail: "waitForTimeout", resolvedAt: Date.now(), result: "3 matches in 2 files" }),
       say(
         "assistant",
         "Found it. The test waits a fixed **500 ms** for the session cookie, then reads it. On a slow CI machine the cookie lands later.\n\nThe fix:\n\n- wait for the `session` cookie itself, not for time to pass\n- drop the two other fixed waits in the same file\n\n```ts\nawait expect.poll(() => cookies.get(\"session\")).toBeDefined();\n```\n\nI'll run the test 30 times to check it holds.",
       ),
-      say("tool", "Edit", { tool: "Edit", detail: "tests/login.spec.ts", resolvedAt: Date.now(), diff: "-  await page.waitForTimeout(500);\n+  await expect.poll(() => cookies.get(\"session\")).toBeDefined();" }),
+      say("tool", "Edit", { tool: "Edit", detail: "tests/login.spec.ts", resolvedAt: Date.now(), diff: "-  await page.waitForTimeout(500);\n+  await expect.poll(() => cookies.get(\"session\")).toBeDefined();", diffStat: { added: 1, removed: 1 } }),
     ],
+    goal: { objective: "Login test green 30 runs in a row", status: "pursuing", elapsedMs: 240000 },
+    turnOutputTokens: 1840,
+    subAgents: [{ id: "s1", description: "Check the other specs for fixed waits", name: "Explore", model: "haiku", status: "finished", startedAt: Date.now() - 90000, endedAt: Date.now() - 48000, toolCalls: 7, tokens: 12400, prompt: "List every fixed wait in tests/.", answer: "Two more: `cart.spec.ts` and `checkout.spec.ts`." }],
     slashCommands: ["compact", "code-review", "review", "security-review", "context"],
     approvals: [{ requestId: "a1", tool: "Bash", input: { command: "npx playwright test tests/login.spec.ts --repeat-each=30", description: "Run the login test 30 times to check the fix holds" } }],
   });

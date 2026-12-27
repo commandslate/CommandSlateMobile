@@ -1,4 +1,4 @@
-import { Archive, ChevronLeft, Ellipsis, FileDiff, Pencil } from "lucide-react-native";
+import { Archive, ArrowDown, ChevronLeft, Ellipsis, FileDiff, Pencil } from "lucide-react-native";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -7,6 +7,7 @@ import { NotDone } from "../client";
 import { useSession } from "../session";
 import { radius, space, TOUCH, type, useTheme } from "../theme";
 import { ApprovalCard, QuestionCard } from "../ui/Asks";
+import { GoalBar, LimitCard, SubAgentCard, Working, count, span } from "../ui/ChatParts";
 import { Composer } from "../ui/Composer";
 import { Message } from "../ui/Message";
 import { Banner, Button, Mark } from "../ui/parts";
@@ -126,6 +127,11 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
     return () => timers.forEach(clearTimeout);
   }, [rows, read]);
   const note = { color: c.text3, fontSize: type.small, textAlign: "center" } as const;
+  const [behind, setBehind] = useState(false);
+  // The turn under way is timed from the operator's last words; a finished one from its end.
+  const asked = chat?.messages.findLast((one) => one.kind === "user");
+  const ended = chat?.turns?.at(-1);
+  const took = chat && !chat.working && asked && ended && ended.endedAt > asked.at ? (ended.outputTokens ? t.turnTookTokens(span(ended.endedAt - asked.at), count(ended.outputTokens)) : t.turnTook(span(ended.endedAt - asked.at))) : null;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
@@ -169,7 +175,11 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
           keyboardDismissMode="interactive"
           contentContainerStyle={{ padding: space.xl, gap: space.lg + 2, flexGrow: 1 }}
           scrollEventThrottle={64}
-          onScroll={({ nativeEvent: e }) => (atEnd.current = e.contentOffset.y + e.layoutMeasurement.height >= e.contentSize.height - 80)}
+          onScroll={({ nativeEvent: e }) => {
+            atEnd.current = e.contentOffset.y + e.layoutMeasurement.height >= e.contentSize.height - 80;
+            const far = e.contentOffset.y + e.layoutMeasurement.height < e.contentSize.height - 600;
+            if (far !== behind) setBehind(far);
+          }}
           onContentSizeChange={toEnd}
           onLayout={toEnd}
         >
@@ -182,8 +192,14 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
             </View>
           }
           {chat?.messages.map((message) => (
-            <Message key={message.id} message={message} />
+            <View key={message.id} style={{ gap: space.md }}>
+              <Message message={message} />
+              {chat.subAgents?.filter((one) => one.messageId === message.id).map((one) => <SubAgentCard key={one.id} agent={one} />)}
+            </View>
           ))}
+          {chat?.subAgents?.filter((one) => !one.messageId || !chat.messages.some((message) => message.id === one.messageId)).filter((one) => one.status === "running").map((one) => <SubAgentCard key={one.id} agent={one} />)}
+          {took ? <Text style={{ color: c.textOff, fontSize: type.tiny, fontVariant: ["tabular-nums"] }}>{took}</Text> : null}
+          {chat?.usageLimit ? <LimitCard limit={chat.usageLimit} /> : null}
           {
             <View style={{ gap: space.lg + 2 }}>
               {chat?.queued?.map((turn) => (
@@ -201,10 +217,7 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
                 </View>
               ))}
               {chat && (chat.working || chat.waking) && !approval && !chat.question ? (
-                <View accessibilityRole="progressbar" style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-                  <Mark state="working" />
-                  <Text style={{ color: c.text3, fontSize: type.small }}>{chat.waking && !chat.working ? t.waking : t.working}</Text>
-                </View>
+                <Working since={asked?.at} tokens={chat.turnOutputTokens} waking={!!chat.waking && !chat.working} />
               ) : null}
               {chat?.repoRequest ? <Text style={note}>{t.repoRequest(chat.repoRequest.repo)}</Text> : null}
               {chat?.question ? <QuestionCard key={chat.question.requestId} asked={chat.question} away={away} onAnswer={(answer) => ask({ verb: "answer", thread, requestId: chat.question!.requestId, ...answer })} /> : null}
@@ -217,6 +230,13 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
             </View>
           }
         </ScrollView>
+        {behind ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={t.jumpToLatest} onPress={() => (list.current?.scrollToEnd({ animated: true }), (atEnd.current = true), setBehind(false))} style={({ pressed }) => ({ position: "absolute", alignSelf: "center", bottom: 150, flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.lg, height: 34, borderRadius: 17, backgroundColor: c.overlay, borderWidth: 1, borderColor: c.borderStrong, opacity: pressed ? 0.7 : 1 })}>
+            <ArrowDown size={15} color={c.text} />
+            <Text style={{ color: c.text, fontSize: type.small, fontWeight: "600" }}>{t.jumpToLatest}</Text>
+          </Pressable>
+        ) : null}
+        {chat?.goal && chat.goal.status !== "complete" ? <GoalBar goal={chat.goal} /> : null}
         {chat && !session.gone ? <Composer tuning={tuning ? { agents: session.agents.filter((one) => one.id === tuning.agent), agent: tuning.agent, model: tuning.model, effort: tuning.effort, boost: tuning.boost, pickAgent: false } : undefined} onTune={(pick) => void session.ask({ verb: "tune", thread, ...(pick.model ? { model: pick.model } : {}), ...(pick.effort ? { effort: pick.effort } : {}), ...(pick.boost === undefined ? {} : { boost: pick.boost }) }).then((done) => done.tuning && setTuning(done.tuning), (error) => setRefused(error instanceof NotDone && error.message ? t.notSent(error.message) : t.notSentUnknown))} thread={thread} working={chat.working} away={away} commands={chat.slashCommands ?? []} others={others} onPhoto={(data) => session.ask({ verb: "photo", data }).then((done) => done.photo ?? null, () => null)} onSend={(reply) => ask({ verb: "reply", thread, ...reply })} onStop={() => void ask({ verb: "stopTurn", thread })} /> : null}
       </KeyboardAvoidingView>
     </SafeAreaView>

@@ -1,6 +1,6 @@
-import { Archive, ArrowDown, ChevronLeft, ChevronRight, Ellipsis, Folder, GitBranch, Workflow, FileDiff, Pencil } from "lucide-react-native";
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Archive, ArrowDown, ChevronLeft, ChevronRight, Ellipsis, Folder, GitBranch, GitPullRequest, MessagesSquare, SquareTerminal, Workflow, FileDiff, Pencil } from "lucide-react-native";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentRef } from "react";
+import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { NotDone } from "../client";
@@ -10,6 +10,9 @@ import { ApprovalCard, QuestionCard } from "../ui/Asks";
 import { GoalBar, LimitCard, Working, count, span } from "../ui/ChatParts";
 import { RunBar } from "../ui/RunBar";
 import { ChecksSheet } from "../ui/ChecksSheet";
+import { RequestsSheet } from "../ui/RequestsSheet";
+import { SidesSheet } from "../ui/SidesSheet";
+import { TerminalsSheet } from "../ui/TerminalsSheet";
 import { FilesSheet } from "../ui/FilesSheet";
 import { GitSheet } from "../ui/GitSheet";
 import { Sheet, SheetGroup, SheetRow } from "../ui/Sheet";
@@ -17,11 +20,11 @@ import { Timeline } from "../ui/Timeline";
 import { Composer } from "../ui/Composer";
 import { AgentMark } from "../ui/Marks";
 import { Banner, Button, Mark, Skeleton } from "../ui/parts";
-import type { Act, PhoneTuning } from "../wire";
+import type { Act, Chat, PhoneTuning } from "../wire";
 import { words as t } from "../words";
 
 /** What can be done to the thread itself: a sheet from the foot of the screen, then a box for a new name or a yes to archiving. */
-function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () => void; onGit: () => void; onFiles: () => void; onChecks: () => void; onRename: (title: string) => void; onArchive: () => void }) {
+function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () => void; onGit: () => void; onFiles: () => void; onChecks: () => void; onPrs: () => void; onSides: () => void; onTerms: () => void; onRename: (title: string) => void; onArchive: () => void }) {
   const { c } = useTheme();
   const [step, setStep] = useState<"menu" | "rename" | "archive">("menu");
   const [title, setTitle] = useState(props.title);
@@ -34,6 +37,9 @@ function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () =
           <SheetRow icon={<GitBranch size={17} color={c.text2} />} label={t.git} detail={t.gitAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onGit} />
           <SheetRow icon={<Pencil size={17} color={c.text2} />} label={t.rename} onPress={() => setStep("rename")} />
           <SheetRow icon={<Workflow size={17} color={c.text2} />} label={t.checks} detail={t.checksAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onChecks} />
+          <SheetRow icon={<GitPullRequest size={17} color={c.text2} />} label={t.prs} detail={t.prsAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onPrs} />
+          <SheetRow icon={<SquareTerminal size={17} color={c.text2} />} label={t.terms} detail={t.termsAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onTerms} />
+          <SheetRow icon={<MessagesSquare size={17} color={c.text2} />} label={t.sides} detail={t.sidesAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onSides} />
           <SheetRow danger icon={<Archive size={17} color={c.danger} />} label={t.archive} detail={t.archiveAbout} onPress={() => setStep("archive")} />
         </SheetGroup>
       ) : step === "rename" ? (
@@ -57,6 +63,15 @@ function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () =
   );
 }
 
+// The last few threads opened, as they last stood: opening one again starts from that, not from nothing.
+const seenChats = new Map<string, Chat>();
+const seenTuning = new Map<string, PhoneTuning>();
+function remember<T>(kept: Map<string, T>, thread: string, value: T): void {
+  kept.delete(thread);
+  kept.set(thread, value);
+  if (kept.size > 12) kept.delete(kept.keys().next().value!);
+}
+
 /** One thread: what was said, what waits on the operator, and a reply. */
 export function ChatScreen(props: { thread: string; onBack: () => void; onChanges: () => void }) {
   const { c } = useTheme();
@@ -68,14 +83,17 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
     return () => look(null);
   }, [look, thread]);
   // The chat of the thread looked at before is not this one's.
-  const chat = session.chat?.threadId === thread ? session.chat : null;
+  const live = session.chat?.threadId === thread ? session.chat : null;
+  if (live) remember(seenChats, thread, live);
+  // A thread opened before shows what it last held until the computer answers.
+  const chat = live ?? seenChats.get(thread) ?? null;
   const about = session.threads?.find((one) => one.id === thread);
   const away = session.offline || !session.engine;
   // What the thread runs on; a computer that does not say leaves the pill off.
-  const [tuning, setTuning] = useState<PhoneTuning | null>(null);
+  const [tuning, setTuning] = useState<PhoneTuning | null>(() => seenTuning.get(thread) ?? null);
   useEffect(() => {
     let live = true;
-    session.ask({ verb: "tuning", thread }).then((done) => live && setTuning(done.tuning ?? null), () => undefined);
+    session.ask({ verb: "tuning", thread }).then((done) => (done.tuning && remember(seenTuning, thread, done.tuning), live && setTuning(done.tuning ?? null)), () => undefined);
     return () => {
       live = false;
     };
@@ -89,6 +107,7 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
   const [git, setGit] = useState(false);
   const [files, setFiles] = useState(false);
   const [checks, setChecks] = useState(false);
+  const [panel, setPanel] = useState<"prs" | "sides" | "terms" | null>(null);
   /** Asks, and says so when it did not go through; true when it did. */
   const ask = async (asked: Act): Promise<boolean> => {
     setRefused(null);
@@ -115,9 +134,15 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
   // A chat opens at its end; its rows are measured over a few frames, each of which would otherwise read as scrolled up.
   const opening = useRef(0);
   const read = chat !== null;
-  useEffect(() => {
-    if (read) opening.current = Date.now() + 1_000;
-  }, [read]);
+  // A chat is first drawn from its top; it shows once it stands at its end, so nothing is seen to jump.
+  const settle = useRef(new Animated.Value(read ? 0 : 1)).current;
+  useLayoutEffect(() => {
+    if (!read) return settle.setValue(1);
+    opening.current = Date.now() + 1_000;
+    settle.setValue(0);
+    const timer = setTimeout(() => Animated.timing(settle, { toValue: 1, duration: 140, useNativeDriver: true }).start(), 90);
+    return () => clearTimeout(timer);
+  }, [read, settle]);
   const follows = () => atEnd.current || Date.now() < opening.current;
   const toEnd = () => follows() && list.current?.scrollToEnd({ animated: false });
   // What is new is not on the page until after this render, and not every system says when its size changed.
@@ -161,6 +186,9 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
           </Pressable>
         ) : null}
       </View>
+      {panel === "prs" ? <RequestsSheet thread={thread} onClose={() => setPanel(null)} /> : null}
+      {panel === "sides" ? <SidesSheet thread={thread} onClose={() => setPanel(null)} /> : null}
+      {panel === "terms" ? <TerminalsSheet thread={thread} onClose={() => setPanel(null)} /> : null}
       {checks ? <ChecksSheet thread={thread} onClose={() => setChecks(false)} /> : null}
       {files ? <FilesSheet thread={thread} onClose={() => setFiles(false)} /> : null}
       {git ? <GitSheet thread={thread} onClose={() => setGit(false)} /> : null}
@@ -172,6 +200,9 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
           onGit={() => (setMenu(false), setGit(true))}
           onFiles={() => (setMenu(false), setFiles(true))}
           onChecks={() => (setMenu(false), setChecks(true))}
+          onPrs={() => (setMenu(false), setPanel("prs"))}
+          onSides={() => (setMenu(false), setPanel("sides"))}
+          onTerms={() => (setMenu(false), setPanel("terms"))}
           onRename={(title) => (setMenu(false), void ask({ verb: "rename", thread, title }))}
           onArchive={() => (setMenu(false), void ask({ verb: "archive", thread }).then((done) => done && props.onBack()))}
         />
@@ -180,6 +211,7 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         {/* A chat comes a few turns at a time, so its rows are few enough to draw whole. */}
+        <Animated.View style={{ flex: 1, opacity: settle }}>
         <ScrollView
           ref={list}
           keyboardShouldPersistTaps="handled"
@@ -235,6 +267,7 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
             </View>
           }
         </ScrollView>
+        </Animated.View>
         {behind ? (
           <Pressable accessibilityRole="button" accessibilityLabel={t.jumpToLatest} onPress={() => (list.current?.scrollToEnd({ animated: true }), (atEnd.current = true), setBehind(false))} style={({ pressed }) => ({ position: "absolute", alignSelf: "center", bottom: 150, flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.lg, height: 34, borderRadius: 17, backgroundColor: c.overlay, borderWidth: 1, borderColor: c.borderStrong, opacity: pressed ? 0.7 : 1 })}>
             <ArrowDown size={15} color={c.text} />

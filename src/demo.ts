@@ -1,11 +1,13 @@
 // Sample threads, for looking around with no computer paired. It answers
 // the same asks the real link does, from memory, and reaches nothing.
 import type { Link } from "./link";
-import type { Act, Chat, ChatMessage, News, PhoneAgent, PhoneProject, PhoneThread } from "./wire";
+import type { Act, Chat, ChatMessage, News, PhoneAgent, PhoneProject, PhoneThread, SideChat } from "./wire";
 
 const MIN = 60_000;
 const ago = (minutes: number) => new Date(Date.now() - minutes * MIN).toISOString();
 
+const demoSides: SideChat[] = [];
+const demoTerm: string[] = ["$ npm test", "", "> storefront@1.4.0 test", "> vitest run", "", " ✓ src/login.test.ts (3)", " ✓ src/cart.test.ts (7)", "", " Test Files  2 passed (2)", "$ "];
 let seq = 0;
 const say = (kind: ChatMessage["kind"], text: string, more: Partial<ChatMessage> = {}): ChatMessage => ({ id: `m${++seq}`, seq, kind, text, at: Date.now() - (100 - seq) * MIN, ...more });
 
@@ -204,6 +206,16 @@ export function demoLink(): Link {
         chats.delete(asked.thread);
         publish();
         return {};
+      }
+      if (asked.verb === "prs") return { prs: [{ name: "billing-api", branch: "chore/payments-sdk-9", note: "none", requests: [{ number: 212, title: "Move to payments SDK 9", url: "https://github.com/example/billing-api/pull/212", state: "open", draft: false, mergeRequest: false, author: "kieran", into: "main", review: "reviewRequired", checks: "failed" }] }, { name: "storefront-web", branch: "chore/payments-sdk-9", note: "unpushed", requests: [] }] };
+      if (asked.verb === "sides" || asked.verb === "sideAsk") {
+        if (asked.verb === "sideAsk") demoSides.push({ id: "s" + (demoSides.length + 1), title: asked.text.slice(0, 40), exchanges: [{ id: "x1", question: asked.text, answer: "From the thread so far: the wait is on the **session cookie**, set in `login.ts`. Nothing else reads it before the redirect.", state: "answered" }] });
+        return { sides: [...demoSides] };
+      }
+      if (asked.verb === "terms") return { terms: [{ id: "term1", title: "Terminal", running: true, run: false }, { id: "term2", title: "web dev", running: true, run: true }] };
+      if (asked.verb === "term" || asked.verb === "termType") {
+        if (asked.verb === "termType") demoTerm.push((asked.text ?? "") + (asked.key && asked.key !== "enter" ? `^${asked.key}` : ""), asked.text === "ls" ? "README.md  package.json  src" : "", "$ ");
+        return { term: { text: demoTerm.join("\n").replace(/\$ \n/g, "$ "), running: true } };
       }
       if (asked.verb === "checks") return { checks: [{ name: "billing-api", branch: "chore/payments-sdk-9", note: "none", state: "failed", checks: [{ name: "lint", state: "passed" }, { name: "unit tests", state: "failed" }, { name: "e2e", state: "running" }, { name: "preview deploy", state: "skipped", optional: true }] }, { name: "storefront-web", branch: "chore/payments-sdk-9", note: "unpushed", checks: [] }] };
       if (asked.verb === "files") return { folder: { cut: false, entries: asked.path ? [{ name: "charges.ts", dir: false, size: 2140 }, { name: "refunds.ts", dir: false, size: 980 }] : [{ name: "src", dir: true }, { name: "README.md", dir: false, size: 512 }, { name: "logo.png", dir: false, size: 48213 }] } };

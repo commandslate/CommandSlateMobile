@@ -11,6 +11,7 @@ const demoGroups = [{ id: "g-1", name: "This week", on: true }, { id: "g-2", nam
 const demoStash: { id: string; text: string; at: number }[] = [{ id: "s1", text: "Add a dry-run flag to the importer and print what would change.", at: Date.now() - 3_600_000 }];
 const demoAccount = { on: "a1" };
 const demoProposal = { open: true };
+const demoMemory = { text: "Prefers small pull requests. The limiter lives in billing-api/src/limits.", paused: false };
 const demoMate: ChatMessage[] = [{ id: "d1", kind: "assistant", text: "I read the limiter change. Two things: the key should include the route, and the test for bursts is missing." } as ChatMessage];
 const demoArchive: Archived[] = [{ id: "a-1", title: "Try the new gateway locally", space: "billing-api", at: "2026-12-20T10:00:00Z" }, { id: "a-2", title: "Old onboarding copy", space: "", at: "2026-12-11T10:00:00Z" }];
 const demoPrefs: SpacePrefs = { access: "full", away: "wait", questions: true, diffBase: "remote", agent: null };
@@ -240,6 +241,14 @@ export function demoLink(): Link {
       if (asked.verb === "mateForm") return { form: { roles: ["scoper", "reviewer", "researcher", "teacher", "builder"] } };
       if (asked.verb === "mateSave" || asked.verb === "mateRemove") return { team: [] };
       if (asked.verb === "team") return { team: [{ id: "m-1", project: "p2", name: "Ada", role: "reviewer", hue: 0, face: { body: "squircle", tone: "dark", eyes: "oval", top: "antenna", cheeks: "blush" }, model: "claude-opus-5-6", agent: "claude", space: "billing-api", state: "newReply", caption: "Reviewed the limiter" }, { id: "m-2", project: "p1", name: "Rui", role: "researcher", hue: 2, face: { body: "ghost", tone: "vivid", eyes: "dot", top: "none", cheeks: "freckles" }, agent: "codex", space: "storefront", state: "idle" }, { id: "m-3", project: "p1", name: "Kit", role: "builder", hue: 6, face: { body: "sphere", tone: "light", eyes: "arc", top: "sprout", cheeks: "none" }, agent: "claude", space: "storefront", state: "asleep" }] };
+      if (asked.verb === "mateMemory" || asked.verb === "mateMemorySave") {
+        if (asked.verb === "mateMemorySave" && asked.text !== undefined) demoMemory.text = asked.text;
+        return { memory: { text: demoMemory.text, canUndo: false } };
+      }
+      if (asked.verb === "mateHome" || asked.verb === "mateAuto" || asked.verb === "mateRefused") {
+        if (asked.verb === "mateAuto" && asked.paused !== undefined) demoMemory.paused = asked.paused;
+        return { home: { automations: [{ id: "a1", name: "Morning review", prompt: "Review yesterday's merged pull requests.", when: { every: "weekdays", at: "09:00" }, paused: demoMemory.paused, nextMs: Date.now() + 5_400_000 }, { id: "a2", name: "Watch failing checks", prompt: "Look at the failure and say what broke.", when: { on: "check.failed" }, paused: false }], runs: [{ id: "r1", name: "Morning review", trigger: "schedule", startedMs: Date.now() - 86_400_000, endedMs: Date.now() - 86_000_000, status: "done", result: "Three merged. One needs a follow-up test." }], refused: [], threads: [{ thread: "t-rate", title: "Rate limit the public API", status: "other" }] } };
+      }
       if (asked.verb === "mateApprove" || asked.verb === "mateProposal") {
         demoProposal.open = false;
         return { mate: { working: false, messages: [...demoMate] } };

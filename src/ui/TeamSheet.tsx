@@ -5,11 +5,12 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-nati
 
 import { NotDone } from "../client";
 import { useSession } from "../session";
-import { space, TOUCH, type, useTheme } from "../theme";
+import { radius, space, TOUCH, type, useTheme } from "../theme";
 import { tap } from "../touch";
 import type { Act, Mate, MateChat } from "../wire";
 import { ApprovalCard } from "./Asks";
 import { ProposalCard } from "./ProposalCard";
+import { MateHome } from "./MateHome";
 import { words as t } from "../words";
 import { hueColour } from "../face";
 import { Face } from "./Face";
@@ -63,10 +64,11 @@ function NoTeam() {
 // The two a teammate's chat takes on every agent; its skills stay on the computer.
 const MATE_COMMANDS = ["deep-dive", "brainstorm"];
 
-export function TeamSheet(props: { onClose: () => void; space?: string | null; project?: string; first?: string }) {
+export function TeamSheet(props: { onClose: () => void; space?: string | null; project?: string; first?: string; onThread?: (thread: string) => void }) {
   const { c } = useTheme();
   const { ask, agents } = useSession();
   const [clearing, setClearing] = useState(false);
+  const [page, setPage] = useState<"chat" | "home">("chat");
   const [team, setTeam] = useState<Mate[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<string | null>(props.first ?? null);
@@ -168,6 +170,16 @@ export function TeamSheet(props: { onClose: () => void; space?: string | null; p
         </ScrollView>
       ) : (
         <View style={{ flex: 1 }}>
+          <View style={{ flexDirection: "row", alignSelf: "center", marginTop: space.md, padding: 3, borderRadius: radius.pill, backgroundColor: c.list, borderWidth: 1, borderColor: c.border }}>
+            {(["chat", "home"] as const).map((one) => (
+              <Pressable key={one} accessibilityRole="tab" accessibilityState={{ selected: page === one }} onPress={() => (tap(), setPage(one))} style={{ flexDirection: "row", alignItems: "center", gap: space.sm, height: 30, paddingHorizontal: space.xl, borderRadius: radius.pill, backgroundColor: page === one ? c.raised : "transparent" }}>
+                <Text style={{ color: page === one ? c.text : c.text3, fontSize: type.small, fontWeight: "600" }}>{one === "chat" ? t.mateChatTab : t.mateHomeTab}</Text>
+                {one === "home" && mate?.waiting ? <Text style={{ color: c.warning, fontSize: type.tiny, fontWeight: "700" }}>{mate.waiting}</Text> : null}
+              </Pressable>
+            ))}
+          </View>
+          {page === "home" && mate ? <MateHome mate={mate} chat={chat} onChat={() => setPage("chat")} onThread={props.onThread} /> : null}
+          <View style={{ flex: 1, display: page === "home" ? "none" : "flex" }}>
           <ScrollView ref={list} scrollEventThrottle={64} onScroll={({ nativeEvent: e }) => (atEnd.current = e.contentOffset.y + e.layoutMeasurement.height >= e.contentSize.height - 80)} onContentSizeChange={() => atEnd.current && list.current?.scrollToEnd({ animated: false })} contentContainerStyle={{ padding: space.xl, gap: space.lg, flexGrow: 1 }}>
             {!chat ? <ActivityIndicator color={c.text3} style={{ marginTop: space.xxl }} /> : chat.messages.length === 0 && mate ? <Intro mate={mate} /> : null}
             {chat && chat.messages.length > 0 ? <Timeline nested messages={chat.messages} working={working} workflowRuns={chat.workflowRuns} fetchShown={noShown} /> : working ? <ActivityIndicator size="small" color={c.text3} style={{ alignSelf: "flex-start" }} /> : null}
@@ -194,6 +206,7 @@ export function TeamSheet(props: { onClose: () => void; space?: string | null; p
             onSend={(reply) => say(reply.text, reply.photos)}
             onStop={() => void act("mateStop")}
           />
+          </View>
         </View>
       )}
     </Sheet>

@@ -2,8 +2,8 @@
 // foot of the screen over a dimmed page, wears a grab handle, and goes when
 // it is dragged down, when the page behind is tapped, or on Back.
 import { X } from "lucide-react-native";
-import { useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
-import { Animated, Easing, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, Text, useWindowDimensions, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Animated, Easing, Keyboard, Modal, PanResponder, Platform, Pressable, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { space, TOUCH, type, useTheme } from "../theme";
@@ -34,6 +34,14 @@ export function Sheet(props: {
   const shown = useRef(new Animated.Value(0)).current;
   const drag = useRef(new Animated.Value(0)).current;
   const closing = useRef(false);
+  // A window of its own is not resized for the keyboard, so the sheet makes the room: it sits on the keyboard and is no taller than what is left.
+  const [keys, setKeys] = useState(0);
+  useEffect(() => {
+    const ios = Platform.OS === "ios";
+    const up = Keyboard.addListener(ios ? "keyboardWillShow" : "keyboardDidShow", (e) => setKeys(e.endCoordinates.height));
+    const down = Keyboard.addListener(ios ? "keyboardWillHide" : "keyboardDidHide", () => setKeys(0));
+    return () => (up.remove(), down.remove());
+  }, []);
   const { onClose, held } = props;
 
   useEffect(() => {
@@ -64,15 +72,15 @@ export function Sheet(props: {
   const titled = props.title !== undefined;
   return (
     <Modal transparent statusBarTranslucent animationType="none" onRequestClose={() => (held ? undefined : close())}>
-      <KeyboardAvoidingView style={{ flex: 1, justifyContent: "flex-end" }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <View style={{ flex: 1, justifyContent: "flex-end", paddingBottom: keys }}>
         <Animated.View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "#000", opacity: shown.interpolate({ inputRange: [0, 1], outputRange: [0, dark ? 0.6 : 0.4] }) }}>
           <Pressable accessibilityLabel={t.close} disabled={held} onPress={close} style={{ flex: 1 }} />
         </Animated.View>
         <Animated.View
           style={{
             transform: [{ translateY: rise }],
-            maxHeight: height - top - 12,
-            ...(props.tall ? { height: Math.round((height - top) * 0.92) } : {}),
+            maxHeight: height - top - 12 - keys,
+            ...(props.tall ? { height: Math.min(Math.round((height - top) * 0.92), height - top - 12 - keys) } : {}),
             backgroundColor: c.bg,
             borderTopLeftRadius: CORNER,
             borderTopRightRadius: CORNER,
@@ -116,7 +124,7 @@ export function Sheet(props: {
           </View>
           <View style={{ flexShrink: 1, ...(props.tall ? { flex: 1 } : {}), ...(props.flush ? {} : { paddingHorizontal: space.xl, paddingTop: space.md }), paddingBottom: props.tall && props.flush ? 0 : Math.max(bottom, space.xl) }}>{props.children}</View>
         </Animated.View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }

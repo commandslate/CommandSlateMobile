@@ -1,4 +1,4 @@
-import { Archive, ArrowDown, ChevronLeft, ChevronRight, Ellipsis, Folder, GitBranch, GitPullRequest, MessagesSquare, Pin, PinOff, Sparkles, AlarmClock, AlarmClockOff, Check, FolderTree, Inbox, X, SquareTerminal, Workflow, FileDiff, Pencil } from "lucide-react-native";
+import { Archive, ArrowDown, CircleUser, ChevronLeft, ChevronRight, Ellipsis, Folder, GitBranch, GitPullRequest, MessagesSquare, Pin, PinOff, Sparkles, AlarmClock, AlarmClockOff, Check, FolderTree, Inbox, X, SquareTerminal, Workflow, FileDiff, Pencil } from "lucide-react-native";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentRef } from "react";
 import { ActivityIndicator, Animated, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -9,6 +9,7 @@ import { radius, space, TOUCH, type, useTheme } from "../theme";
 import { ApprovalCard, QuestionCard } from "../ui/Asks";
 import { GoalBar, LimitCard, Working, count, span } from "../ui/ChatParts";
 import { RunBar } from "../ui/RunBar";
+import { AccountSheet } from "../ui/AccountSheet";
 import { ChecksSheet } from "../ui/ChecksSheet";
 import { RequestsSheet } from "../ui/RequestsSheet";
 import { SidesSheet } from "../ui/SidesSheet";
@@ -24,7 +25,7 @@ import type { Act, Group, Chat, PhoneTuning } from "../wire";
 import { words as t } from "../words";
 
 /** What can be done to the thread itself: a sheet from the foot of the screen, then a box for a new name or a yes to archiving. */
-function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () => void; onGit: () => void; onFiles: () => void; onChecks: () => void; onPrs: () => void; onSides: () => void; onTerms: () => void; onRetitle: () => void; pinned: boolean; onPin: () => void; thread: string; away?: "snoozed" | "tidied"; onRename: (title: string) => void; onArchive: () => void }) {
+function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () => void; onGit: () => void; onFiles: () => void; onChecks: () => void; onPrs: () => void; onSides: () => void; onTerms: () => void; onAccount: () => void; onRetitle: () => void; pinned: boolean; onPin: () => void; thread: string; away?: "snoozed" | "tidied"; onRename: (title: string) => void; onArchive: () => void }) {
   const { c } = useTheme();
   const [step, setStep] = useState<"menu" | "rename" | "archive" | "snooze" | "group">("menu");
   const { ask } = useSession();
@@ -65,6 +66,7 @@ function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () =
           <SheetRow icon={<GitPullRequest size={17} color={c.text2} />} label={t.prs} detail={t.prsAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onPrs} />
           <SheetRow icon={<SquareTerminal size={17} color={c.text2} />} label={t.terms} detail={t.termsAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onTerms} />
           <SheetRow icon={<MessagesSquare size={17} color={c.text2} />} label={t.sides} detail={t.sidesAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onSides} />
+          <SheetRow icon={<CircleUser size={17} color={c.text2} />} label={t.account} detail={t.accountAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onAccount} />
           <SheetRow icon={<AlarmClock size={17} color={c.text2} />} label={t.snooze} detail={t.snoozeAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={() => setStep("snooze")} />
           <SheetRow icon={<Inbox size={17} color={c.text2} />} label={props.away === "tidied" ? t.tidyBack : t.tidy} detail={props.away === "tidied" ? undefined : t.tidyAbout} onPress={() => put({ verb: "tidy", thread: props.thread, tidied: props.away !== "tidied" })} />
           <SheetRow icon={<FolderTree size={17} color={c.text2} />} label={t.groupMove} end={<ChevronRight size={16} color={c.textOff} />} onPress={() => setStep("group")} />
@@ -136,7 +138,16 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
   const [git, setGit] = useState(false);
   const [files, setFiles] = useState(false);
   const [checks, setChecks] = useState(false);
-  const [panel, setPanel] = useState<"prs" | "sides" | "asked" | "terms" | null>(null);
+  const [panel, setPanel] = useState<"prs" | "sides" | "asked" | "terms" | "account" | null>(null);
+  // Whether this project's agents ask before tools: the picker's foot shows and sets it.
+  const [access, setAccess] = useState<"full" | "ask" | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    session.ask({ verb: "prefs", thread }).then((done) => live && setAccess(done.prefs?.space?.access), () => undefined);
+    return () => {
+      live = false;
+    };
+  }, [session.ask, thread]);
   /** Asks, and says so when it did not go through; true when it did. */
   const ask = async (asked: Act): Promise<boolean> => {
     setRefused(null);
@@ -217,6 +228,7 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
       </View>
       {panel === "prs" ? <RequestsSheet thread={thread} onClose={() => setPanel(null)} /> : null}
       {panel === "sides" || panel === "asked" ? <SidesSheet thread={thread} latest={panel === "asked"} onClose={() => setPanel(null)} /> : null}
+      {panel === "account" ? <AccountSheet thread={thread} agent={tuning?.agent} onClose={() => setPanel(null)} /> : null}
       {panel === "terms" ? <TerminalsSheet thread={thread} onClose={() => setPanel(null)} /> : null}
       {checks ? <ChecksSheet thread={thread} onClose={() => setChecks(false)} /> : null}
       {files ? <FilesSheet thread={thread} onClose={() => setFiles(false)} /> : null}
@@ -232,6 +244,7 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
           onPrs={() => (setMenu(false), setPanel("prs"))}
           onSides={() => (setMenu(false), setPanel("sides"))}
           onTerms={() => (setMenu(false), setPanel("terms"))}
+          onAccount={() => (setMenu(false), setPanel("account"))}
           onRetitle={() => (setMenu(false), void ask({ verb: "retitle", thread }))}
           pinned={about?.pinned === true}
           thread={thread}
@@ -310,7 +323,7 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
         ) : null}
         <RunBar thread={props.thread} working={chat?.working ?? false} steps={chat?.messages.length ?? 0} />
         {chat?.goal && chat.goal.status !== "complete" ? <GoalBar goal={chat.goal} /> : null}
-        {chat && !session.gone ? <Composer tuning={tuning ? { agents: session.agents.some((one) => one.id === tuning.agent) ? session.agents : [], agent: tuning.agent, model: tuning.model, effort: tuning.effort, boost: tuning.boost, pickAgent: false } : undefined} onTune={(pick) => void session.ask({ verb: "tune", thread, ...(pick.agent ? { agent: pick.agent } : {}), ...(pick.model ? { model: pick.model } : {}), ...(pick.effort ? { effort: pick.effort } : {}), ...(pick.boost === undefined ? {} : { boost: pick.boost }) }).then((done) => done.tuning && setTuning(done.tuning), (error) => setRefused(error instanceof NotDone && error.message ? t.notSent(error.message) : t.notSentUnknown))} thread={thread} working={chat.working} away={away} commands={chat.slashCommands ?? []} others={others} onPhoto={(data) => session.ask({ verb: "photo", data }).then((done) => done.photo ?? null, () => null)} onSend={(reply) => {
+        {chat && !session.gone ? <Composer tuning={tuning ? { agents: session.agents.some((one) => one.id === tuning.agent) ? session.agents : [], agent: tuning.agent, model: tuning.model, effort: tuning.effort, boost: tuning.boost, pickAgent: false, access } : undefined} onTune={(pick) => pick.access ? void session.ask({ verb: "prefSet", pref: "access", value: pick.access, thread }).then((done) => setAccess(done.prefs?.space?.access), () => setRefused(t.notSentUnknown)) : void session.ask({ verb: "tune", thread, ...(pick.agent ? { agent: pick.agent } : {}), ...(pick.model ? { model: pick.model } : {}), ...(pick.effort ? { effort: pick.effort } : {}), ...(pick.boost === undefined ? {} : { boost: pick.boost }) }).then((done) => done.tuning && setTuning(done.tuning), (error) => setRefused(error instanceof NotDone && error.message ? t.notSent(error.message) : t.notSentUnknown))} thread={thread} working={chat.working} away={away} commands={chat.slashCommands ?? []} others={others} onPhoto={(data) => session.ask({ verb: "photo", data }).then((done) => done.photo ?? null, () => null)} onSend={(reply) => {
           // `/btw` is a side chat, as on the computer: asked beside the thread, which never sees it.
           const side = /^\/(?:btw|side)(?:\s+([\s\S]+))?$/.exec(reply.text.trim());
           if (!side) return ask({ verb: "reply", thread, ...reply });

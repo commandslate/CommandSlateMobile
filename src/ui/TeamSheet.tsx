@@ -15,7 +15,7 @@ import { AgentMark } from "./Marks";
 import { MateForm } from "./MateForm";
 import { Message } from "./Message";
 import { Button } from "./parts";
-import { SayBox } from "./SayBox";
+import { Composer } from "./Composer";
 import { Sheet } from "./Sheet";
 
 const roleName = (mate: Mate) => (mate.role ? (t.teamRoles[mate.role]?.name ?? mate.role) : "");
@@ -60,7 +60,8 @@ function NoTeam() {
 
 export function TeamSheet(props: { onClose: () => void; space?: string | null; project?: string; first?: string }) {
   const { c } = useTheme();
-  const { ask } = useSession();
+  const { ask, agents } = useSession();
+  const [clearing, setClearing] = useState(false);
   const [team, setTeam] = useState<Mate[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<string | null>(props.first ?? null);
@@ -68,8 +69,6 @@ export function TeamSheet(props: { onClose: () => void; space?: string | null; p
   // In a project, its own team alone.
   const mine = team && props.space != null ? team.filter((one) => one.space === props.space) : team;
   const [chat, setChat] = useState<{ working: boolean; messages: ChatMessage[] } | null>(null);
-  const [text, setText] = useState("");
-  const [sending, setSending] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const list = useRef<ComponentRef<typeof ScrollView>>(null);
 
@@ -93,24 +92,32 @@ export function TeamSheet(props: { onClose: () => void; space?: string | null; p
   }, [open, working, read]);
 
   const mate = team?.find((one) => one.id === open);
-  const act = async (verb: "mateSay" | "mateStop") => {
+  const act = async (verb: "mateStop") => {
     if (!open) return;
-    const words = text.trim();
-    if (verb === "mateSay" && !words) return;
-    setSending(true);
     setSaid(null);
     try {
-      const done = await ask(verb === "mateSay" ? { verb, mate: open, text: words } : { verb, mate: open });
-      if (verb === "mateSay") setText("");
-      if (done.mate) setChat({ ...done.mate, working: verb === "mateSay" ? true : done.mate.working });
+      const done = await ask({ verb, mate: open });
+      if (done.mate) setChat(done.mate);
     } catch (error) {
       setSaid(error instanceof NotDone && error.message ? t.notSent(error.message) : t.notSentUnknown);
     }
-    setSending(false);
+  };
+  /** Sends words, with any pictures, as the operator's turn; false keeps the draft. */
+  const say = async (words: string, photos?: string[]): Promise<boolean> => {
+    if (!open) return false;
+    setSaid(null);
+    try {
+      const done = await ask({ verb: "mateSay", mate: open, text: words, ...(photos ? { photos } : {}) });
+      if (done.mate) setChat({ ...done.mate, working: true });
+      return true;
+    } catch (error) {
+      setSaid(error instanceof NotDone && error.message ? t.notSent(error.message) : t.notSentUnknown);
+      return false;
+    }
   };
 
   return (
-    <Sheet tall flush onClose={props.onClose} title={form === "new" ? t.mateNew : (mate?.name ?? (props.space ? t.teamOf(props.space) : t.team))} subtitle={mate ? roleName(mate) || t.teamMate : undefined} lead={mate ? <Face face={mate.face} hue={mate.hue} size={30} state={mate.state} /> : <Users size={18} color={c.text2} />} trail={form ? undefined : open ? <View style={{ flexDirection: "row" }}><Button kind="quiet" label={t.mateEdit} onPress={() => setForm("edit")} /><Button kind="quiet" label={t.teamAll} onPress={() => setOpen(null)} /></View> : undefined}>
+    <Sheet tall flush onClose={props.onClose} title={form === "new" ? t.mateNew : (mate?.name ?? (props.space ? t.teamOf(props.space) : t.team))} subtitle={mate ? roleName(mate) || t.teamMate : undefined} lead={mate ? <Face face={mate.face} hue={mate.hue} size={30} state={mate.state} /> : <Users size={18} color={c.text2} />} trail={form ? undefined : open ? <View style={{ flexDirection: "row" }}><Button kind="quiet" label={clearing ? t.mateClearSure : t.mateClear} onPress={() => (clearing ? (setClearing(false), void ask({ verb: "mateClear", mate: open }).then((done) => done.mate && setChat(done.mate), () => undefined)) : setClearing(true))} /><Button kind="quiet" label={t.mateEdit} onPress={() => setForm("edit")} /><Button kind="quiet" label={t.teamAll} onPress={() => setOpen(null)} /></View> : undefined}>
       {form ? (
         <MateForm mate={form === "edit" ? mate : undefined} project={props.project} onCancel={() => setForm(null)} onDone={(next) => (setTeam(next), setForm(null), next.some((one) => one.id === open) || setOpen(null))} />
       ) : !open ? (
@@ -145,7 +152,20 @@ export function TeamSheet(props: { onClose: () => void; space?: string | null; p
             {working ? <ActivityIndicator size="small" color={c.text3} style={{ alignSelf: "flex-start" }} /> : null}
           </ScrollView>
           {said ? <Text accessibilityRole="alert" style={{ color: c.danger, fontSize: type.tiny, paddingHorizontal: space.xl, paddingBottom: space.sm }}>{said}</Text> : null}
-          <SayBox value={text} onChange={setText} placeholder={t.teamSay(mate?.name ?? "")} busy={sending} working={working} onSend={() => void act("mateSay")} onStop={() => void act("mateStop")} />
+          <Composer
+            bare
+            thread={`mate:${open}`}
+            placeholder={t.teamSay(mate?.name ?? "")}
+            working={working}
+            away={false}
+            commands={[]}
+            others={[]}
+            tuning={mate && agents.some((one) => one.id === mate.agent) ? { agents, agent: mate.agent, model: mate.model || undefined, effort: mate.effort || undefined, pickAgent: false, noBoost: true } : undefined}
+            onTune={(pick) => void ask({ verb: "mateTune", mate: open, ...(pick.agent ? { agent: pick.agent } : {}), ...(pick.model ? { model: pick.model } : {}), ...(pick.effort ? { effort: pick.effort } : {}) }).then((done) => done.team && setTeam(done.team), (error) => setSaid(error instanceof NotDone && error.message ? t.notSent(error.message) : t.notSentUnknown))}
+            onPhoto={(data) => ask({ verb: "photo", data }).then((done) => done.photo ?? null, () => null)}
+            onSend={(reply) => say(reply.text, reply.photos)}
+            onStop={() => void act("mateStop")}
+          />
         </View>
       )}
     </Sheet>

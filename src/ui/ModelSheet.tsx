@@ -2,7 +2,7 @@
 // reasoning levels in a column on the left, its searchable models beside it,
 // a rail of agent tabs down the right edge with Favourites on top, and the
 // agent's extra along the foot.
-import { ChevronsUpDown, Network, Search, Sparkles, Star, TriangleAlert, Zap } from "lucide-react-native";
+import { ChevronsUpDown, Hand, Network, Search, ShieldOff, Sparkles, Star, TriangleAlert, Zap } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 
@@ -14,8 +14,8 @@ import { words as t } from "../words";
 import { AgentMark } from "./Marks";
 import { Sheet } from "./Sheet";
 
-export type Tuning = { agents: PhoneAgent[]; agent?: string; model?: string; effort?: string; boost?: boolean; pickAgent: boolean };
-export type TunePick = { agent?: string | null; model?: string; effort?: string; boost?: boolean };
+export type Tuning = { agents: PhoneAgent[]; agent?: string; model?: string; effort?: string; boost?: boolean; pickAgent: boolean; /** No extra is offered: a teammate's chat takes none. */ noBoost?: boolean; /** Whether the project's agents ask before tools; shown as the foot's switch. */ access?: "full" | "ask" };
+export type TunePick = { agent?: string | null; model?: string; effort?: string; boost?: boolean; access?: "full" | "ask" };
 
 const FAVOURITES = "favourites";
 const AUTO = "auto";
@@ -52,6 +52,8 @@ export function ModelSheet(props: { tuning: Tuning; onPick: (pick: TunePick) => 
   const [tab, setTab] = useState<string>(running?.id ?? (tuning.pickAgent ? AUTO : (tuning.agents[0]?.id ?? FAVOURITES)));
   const [query, setQuery] = useState("");
   const [showMore, setShowMore] = useState(false);
+  // Full access is asked twice: the first tap says what it means.
+  const [sure, setSure] = useState(false);
 
   const asked = query.trim().toLowerCase();
   const onFavourites = tab === FAVOURITES;
@@ -95,7 +97,7 @@ export function ModelSheet(props: { tuning: Tuning; onPick: (pick: TunePick) => 
   };
   const selectTab = (next: string) => (tap(), setTab(next), setShowMore(false));
 
-  const boost = running?.boost;
+  const boost = tuning.noBoost ? undefined : running?.boost;
   const extra = boost ? (t.boosts[boost] ?? { name: boost, on: "", off: "" }) : null;
   const levels = reasoner?.efforts ?? [];
   const tabStyle = (on: boolean) => ({ width: 40, height: 40, borderRadius: radius.md, alignItems: "center" as const, justifyContent: "center" as const, borderWidth: 1, borderColor: on ? c.borderStrong : "transparent", backgroundColor: on ? c.raised : "transparent" });
@@ -194,15 +196,34 @@ export function ModelSheet(props: { tuning: Tuning; onPick: (pick: TunePick) => 
         </ScrollView>
       </View>
 
-      {extra ? (
-        <View style={{ flexDirection: "row", alignItems: "center", gap: space.lg, paddingHorizontal: space.lg, paddingVertical: space.md, borderTopWidth: 1, borderTopColor: c.border, backgroundColor: c.list }}>
-          <Text numberOfLines={2} style={{ flex: 1, color: c.text3, fontSize: 11, lineHeight: 15 }}>
-            {tuning.boost ? extra.on : extra.off}
+      {extra || tuning.access ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md, borderTopWidth: 1, borderTopColor: c.border, backgroundColor: c.list }}>
+          <Text numberOfLines={2} style={{ flex: 1, color: sure ? c.warning : c.text3, fontSize: 11, lineHeight: 15 }}>
+            {sure ? t.toolsSure : extra ? (tuning.boost ? extra.on : extra.off) : ""}
           </Text>
+          {tuning.access ? (
+            <Pressable
+              accessibilityRole="switch"
+              accessibilityState={{ checked: tuning.access === "full" }}
+              onPress={() => {
+                tap();
+                if (tuning.access === "full") return props.onPick({ access: "ask" });
+                if (!sure) return setSure(true);
+                setSure(false);
+                props.onPick({ access: "full" });
+              }}
+              style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.sm, height: 32, paddingHorizontal: space.lg, borderRadius: radius.pill, borderWidth: 1, borderColor: tuning.access === "full" || sure ? c.warning : c.borderStrong, backgroundColor: tuning.access === "full" ? c.warningSubtle : pressed ? c.raised : "transparent" })}
+            >
+              {tuning.access === "full" ? <ShieldOff size={13} color={c.warning} /> : <Hand size={13} color={c.text2} />}
+              <Text style={{ color: tuning.access === "full" ? c.text : c.text2, fontSize: type.tiny, fontWeight: "600" }}>{tuning.access === "full" ? t.toolsFull : t.toolsAsk}</Text>
+            </Pressable>
+          ) : null}
+          {extra ? (
           <Pressable accessibilityRole="switch" accessibilityState={{ checked: tuning.boost === true }} onPress={() => (tap(), props.onPick({ boost: !tuning.boost }))} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.sm, height: 32, paddingHorizontal: space.lg, borderRadius: radius.pill, borderWidth: 1, borderColor: tuning.boost ? c.accent : c.borderStrong, backgroundColor: tuning.boost ? c.accentSubtle : pressed ? c.raised : "transparent" })}>
             {boost === "ultracode" ? <Network size={13} color={tuning.boost ? c.accent : c.text2} /> : <Zap size={13} color={tuning.boost ? c.accent : c.text2} />}
             <Text style={{ color: tuning.boost ? c.text : c.text2, fontSize: type.tiny, fontWeight: "600" }}>{extra.name}</Text>
           </Pressable>
+          ) : null}
         </View>
       ) : null}
     </Sheet>

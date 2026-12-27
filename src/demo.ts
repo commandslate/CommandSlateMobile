@@ -8,6 +8,8 @@ const ago = (minutes: number) => new Date(Date.now() - minutes * MIN).toISOStrin
 
 const demoSides: SideChat[] = [];
 const demoGroups = [{ id: "g-1", name: "This week", on: true }, { id: "g-2", name: "Later", on: false }];
+const demoStash: { id: string; text: string; at: number }[] = [{ id: "s1", text: "Add a dry-run flag to the importer and print what would change.", at: Date.now() - 3_600_000 }];
+const demoAccount = { on: "a1" };
 const demoMate: ChatMessage[] = [{ id: "d1", kind: "assistant", text: "I read the limiter change. Two things: the key should include the route, and the test for bursts is missing." } as ChatMessage];
 const demoArchive: Archived[] = [{ id: "a-1", title: "Try the new gateway locally", space: "billing-api", at: "2026-12-20T10:00:00Z" }, { id: "a-2", title: "Old onboarding copy", space: "", at: "2026-12-11T10:00:00Z" }];
 const demoPrefs: SpacePrefs = { access: "full", away: "wait", questions: true, diffBase: "remote", agent: null };
@@ -223,6 +225,17 @@ export function demoLink(): Link {
         return { groups: demoGroups.map((one) => ({ ...one })) };
       }
       if (asked.verb === "insights") return { insights: { total: { turns: 184, tokens: 2_340_000, cost: 41.2 }, models: [{ model: "claude-opus-5-6", turns: 120, tokens: 1_800_000, cost: 36.1 }, { model: "gpt-5.5-codex", turns: 64, tokens: 540_000, cost: 5.1 }], days: [3, 5, 2, 8, 6, 9, 4, 7, 10, 6, 3, 8, 12, 9].map((n, i) => ({ day: `2026-12-${String(14 + i).padStart(2, "0")}`, turns: n, tokens: n * 18_000, cost: n * 0.3 })), threads: [{ title: "Rate limit the public API", space: "billing-api", turns: 42, tokens: 610_000, cost: 12.4 }, { title: "Fix the flaky login test", space: "storefront", turns: 31, tokens: 420_000, cost: 8.9 }] } };
+      if (asked.verb === "stash" || asked.verb === "stashKeep" || asked.verb === "stashDrop") {
+        if (asked.verb === "stashKeep") demoStash.unshift({ id: "s" + Date.now(), text: asked.text, at: Date.now() });
+        if (asked.verb === "stashDrop") demoStash.splice(demoStash.findIndex((one) => one.id === asked.stash), 1);
+        return { stash: [...demoStash] };
+      }
+      if (asked.verb === "accounts" || asked.verb === "account") {
+        if (asked.verb === "account") demoAccount.on = asked.slot;
+        return { accounts: [{ agent: "claude", name: "Claude Code", on: demoAccount.on, slots: [{ id: "a1", name: "", plan: "max", signedIn: true, system: true }, { id: "a2", name: "Work", plan: "team", signedIn: true, system: false }, { id: "a3", name: "", signedIn: false, system: false }] }] };
+      }
+      if (asked.verb === "mateTune") return {};
+      if (asked.verb === "mateClear") return (demoMate.splice(0), { mate: { working: false, messages: [] } });
       if (asked.verb === "mateForm") return { form: { roles: ["scoper", "reviewer", "researcher", "teacher", "builder"] } };
       if (asked.verb === "mateSave" || asked.verb === "mateRemove") return { team: [] };
       if (asked.verb === "team") return { team: [{ id: "m-1", project: "p2", name: "Ada", role: "reviewer", hue: 0, face: { body: "squircle", tone: "dark", eyes: "oval", top: "antenna", cheeks: "blush" }, model: "claude-opus-5-6", agent: "claude", space: "billing-api", state: "newReply", caption: "Reviewed the limiter" }, { id: "m-2", project: "p1", name: "Rui", role: "researcher", hue: 2, face: { body: "ghost", tone: "vivid", eyes: "dot", top: "none", cheeks: "freckles" }, agent: "codex", space: "storefront", state: "idle" }, { id: "m-3", project: "p1", name: "Kit", role: "builder", hue: 6, face: { body: "sphere", tone: "light", eyes: "arc", top: "sprout", cheeks: "none" }, agent: "claude", space: "storefront", state: "asleep" }] };

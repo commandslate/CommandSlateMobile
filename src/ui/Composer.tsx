@@ -1,13 +1,15 @@
 // The reply box, after the desktop's composer: words, the chat's own `/`
 // commands, `@` for another thread, and research and diagram modes behind +.
 // What is typed is kept per thread, so leaving a chat loses nothing.
-import { ArrowUp, AtSign, Camera, GitFork, Image as ImageIcon, Plus, Search, Square, X } from "lucide-react-native";
+import { Archive, ArchiveRestore, ArrowUp, AtSign, Camera, GitFork, Image as ImageIcon, Plus, Search, Square, X } from "lucide-react-native";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Image, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 
 import { MAX_PHOTOS, pickPhotos, takePhoto, type Photo } from "../photos";
 import { AgentMark, ProjectTile } from "./Marks";
 import { ModelSheet, type Tuning, type TunePick } from "./ModelSheet";
+import { useSession } from "../session";
+import { StashSheet } from "./StashSheet";
 import { mono, radius, space, TOUCH, type, useTheme } from "../theme";
 import type { PhoneProject, PhoneThread } from "../wire";
 import { tap } from "../touch";
@@ -91,7 +93,7 @@ function RiseRow(props: { title: string; note?: string; code?: boolean; icon?: R
  * threads a message can refer to. Send queues behind a running turn; Stop is
  * always there while one runs.
  */
-export function Composer(props: { thread: string; working: boolean; away: boolean; commands: string[]; others: PhoneThread[]; fresh?: boolean; placeholder?: string; tuning?: Tuning; onTune?: (pick: TunePick) => void; where?: Where; onPhoto: (data: string) => Promise<string | null>; onSend: (reply: Reply) => Promise<boolean>; onStop: () => void }) {
+export function Composer(props: { thread: string; working: boolean; away: boolean; commands: string[]; others: PhoneThread[]; fresh?: boolean; /** Words and pictures alone: a teammate's chat takes no research or diagram mode. */ bare?: boolean; placeholder?: string; tuning?: Tuning; onTune?: (pick: TunePick) => void; where?: Where; onPhoto: (data: string) => Promise<string | null>; onSend: (reply: Reply) => Promise<boolean>; onStop: () => void }) {
   const { c } = useTheme();
   const { thread } = props;
   const [draft, setDraft] = useState<Draft>(() => drafts.get(thread) ?? EMPTY);
@@ -99,6 +101,8 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
   const [plus, setPlus] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [tune, setTune] = useState(false);
+  const [stash, setStash] = useState(false);
+  const { ask } = useSession();
   const tuning = props.tuning;
   const { where } = props;
   const [place, setPlace] = useState(false);
@@ -171,8 +175,10 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
         <Rise>
           {CAN_PHOTO ? <RiseRow title={t.choosePhotos} note={room > 0 ? t.choosePhotosNote : t.photosFull} icon={<ImageIcon size={17} color={c.text2} />} onPress={() => (setPlus(false), room > 0 && void pickPhotos(room).then(add, () => {}))} /> : null}
           {CAN_PHOTO ? <RiseRow title={t.takePhoto} note={room > 0 ? t.takePhotoNote : t.photosFull} icon={<Camera size={17} color={c.text2} />} onPress={() => (setPlus(false), room > 0 && void takePhoto().then((one) => one && add([one]), () => {}))} /> : null}
-          <RiseRow title={t.researchMode} note={t.researchNote} on={draft.research} icon={<Search size={17} color={draft.research ? c.accent : c.text2} />} onPress={() => (change({ research: !draft.research }), setPlus(false))} />
-          <RiseRow title={t.diagramMode} note={t.diagramNote} on={draft.diagram} icon={<GitFork size={17} color={draft.diagram ? c.accent : c.text2} />} onPress={() => (change({ diagram: !draft.diagram }), setPlus(false))} />
+          {said !== "" ? <RiseRow title={t.stashKeep} note={t.stashKeepNote} icon={<Archive size={17} color={c.text2} />} onPress={() => (setPlus(false), void ask({ verb: "stashKeep", text: said }).then(() => change({ text: "" }), () => setNote(t.stashNotKept)))} /> : null}
+          <RiseRow title={t.stashOpen} note={t.stashOpenNote} icon={<ArchiveRestore size={17} color={c.text2} />} onPress={() => (setPlus(false), setStash(true))} />
+          {props.bare ? null : <RiseRow title={t.researchMode} note={t.researchNote} on={draft.research} icon={<Search size={17} color={draft.research ? c.accent : c.text2} />} onPress={() => (change({ research: !draft.research }), setPlus(false))} />}
+          {props.bare ? null : <RiseRow title={t.diagramMode} note={t.diagramNote} on={draft.diagram} icon={<GitFork size={17} color={draft.diagram ? c.accent : c.text2} />} onPress={() => (change({ diagram: !draft.diagram }), setPlus(false))} />}
           {props.others.length > 0 ? <RiseRow title={t.referThread} note={t.referNote} icon={<AtSign size={17} color={c.text2} />} onPress={() => (change({ text: draft.text === "" || /\s$/.test(draft.text) ? `${draft.text}@` : `${draft.text} @` }), setPlus(false))} /> : null}
           {props.commands.length > 0 ? <RiseRow title={t.commands} note={t.commandsNote} icon={<Text style={{ width: 17, textAlign: "center", color: c.text2, fontFamily: mono, fontSize: type.base }}>/</Text>} onPress={() => (change({ text: "/" }), setPlus(false))} /> : null}
         </Rise>
@@ -202,6 +208,7 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
         <Text style={{ color: c.warning, fontSize: type.small, paddingHorizontal: space.sm }}>{props.fresh ? t.noSlash : props.commands.length > 0 ? t.noSuchCommand : t.noCommands}</Text>
       ) : null}
 
+      {stash ? <StashSheet onClose={() => setStash(false)} onTake={(text) => change({ text: draft.text.trim() === "" ? text : `${draft.text.trimEnd()}\n\n${text}` })} /> : null}
       {tune && tuning ? <ModelSheet tuning={tuning} onPick={(pick) => props.onTune?.(pick)} onClose={() => setTune(false)} /> : null}
 
       <View style={{ backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderStrong, borderRadius: radius.xl + 8, paddingHorizontal: space.md, paddingTop: space.sm, paddingBottom: space.sm + 1, gap: space.sm }}>

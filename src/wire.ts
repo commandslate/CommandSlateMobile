@@ -245,7 +245,14 @@ export type Act =
   | { verb: "mateRemove"; mate: string }
   | { verb: "team" }
   | { verb: "mate"; mate: string }
-  | { verb: "mateSay"; mate: string; text: string }
+  | { verb: "mateSay"; mate: string; text: string; photos?: string[] }
+  | { verb: "mateTune"; mate: string; agent?: string; model?: string; effort?: string }
+  | { verb: "mateClear"; mate: string }
+  | { verb: "accounts"; thread: string }
+  | { verb: "account"; thread: string; agent: string; slot: string; all?: true }
+  | { verb: "stash" }
+  | { verb: "stashKeep"; text: string }
+  | { verb: "stashDrop"; stash: string }
   | { verb: "mateStop"; mate: string }
   | { verb: "archived" }
   | { verb: "restore"; thread: string }
@@ -284,10 +291,12 @@ export type SpacePrefs = { access: "full" | "ask"; away: "wait" | "allow"; quest
 export type Spend = { turns: number; tokens: number; cost: number | null };
 export type Insights = { total: Spend; models: (Spend & { model: string })[]; days: (Spend & { day: string })[]; threads: (Spend & { title: string; space: string })[] };
 export type Group = { id: string; name: string; on: boolean };
-export type Mate = { project?: string; face?: Record<string, string | number>; activity?: string; model?: string; id: string; name: string; role?: string; hue: number; agent: string; space: string; state: "needsYou" | "error" | "newReply" | "working" | "idle" | "asleep"; caption?: string };
+export type Accounts = { agent: string; name: string; on?: string; slots: { id: string; name: string; plan?: string; signedIn: boolean; system: boolean; limited?: true }[] };
+export type Stashed = { id: string; text: string; at: number };
+export type Mate = { effort?: string; project?: string; face?: Record<string, string | number>; activity?: string; model?: string; id: string; name: string; role?: string; hue: number; agent: string; space: string; state: "needsYou" | "error" | "newReply" | "working" | "idle" | "asleep"; caption?: string };
 export type Archived = { id: string; title: string; space: string; at: string };
 export type Hit = { thread: string; title: string; space: string; mine: boolean; at: number; text: string; start: number; end: number };
 export type Usage = { agent: string; name: string; known: boolean; percent?: number; window?: string; reset?: string; windows: { label: string; percent: number; reset?: string }[] };
-export type Done = { form?: { roles: string[]; mate?: { name: string; role?: string; job: string; hue: number; agent: string; face: Record<string, string | number> } }; groups?: Group[]; insights?: Insights; team?: Mate[]; mate?: { working: boolean; messages: ChatMessage[] }; archived?: Archived[]; hits?: Hit[]; more?: boolean; usage?: Usage[]; prefs?: { space?: SpacePrefs }; opened?: string; prs?: Requests[]; sides?: SideChat[]; terms?: Term[]; term?: { text: string; running: boolean }; checks?: Checks[]; folder?: { entries: FileEntry[]; cut: boolean }; file?: PhoneFile; saved?: { ok: true; version: string } | { ok: false; why: string }; git?: GitRepo[]; gitDone?: { ok: boolean; message: string }; runs?: PhoneRun[]; preview?: string; shown?: Shown; page?: ChatUpdate; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
+export type Done = { accounts?: Accounts[]; stash?: Stashed[]; form?: { roles: string[]; mate?: { name: string; role?: string; job: string; hue: number; agent: string; face: Record<string, string | number> } }; groups?: Group[]; insights?: Insights; team?: Mate[]; mate?: { working: boolean; messages: ChatMessage[] }; archived?: Archived[]; hits?: Hit[]; more?: boolean; usage?: Usage[]; prefs?: { space?: SpacePrefs }; opened?: string; prs?: Requests[]; sides?: SideChat[]; terms?: Term[]; term?: { text: string; running: boolean }; checks?: Checks[]; folder?: { entries: FileEntry[]; cut: boolean }; file?: PhoneFile; saved?: { ok: true; version: string } | { ok: false; why: string }; git?: GitRepo[]; gitDone?: { ok: boolean; message: string }; runs?: PhoneRun[]; preview?: string; shown?: Shown; page?: ChatUpdate; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
 
 export type Answer = { dismissed: true } | { selected: string[]; freeText?: string };

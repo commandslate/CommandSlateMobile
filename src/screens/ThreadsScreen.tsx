@@ -312,6 +312,7 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
                     <Pressable key={one.id} accessibilityRole="button" onPress={() => (tap(), setTeam({ space: one.space, project: section.id, first: one.id }))} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: TOUCH, paddingHorizontal: space.sm, borderRadius: radius.lg, backgroundColor: pressed ? c.raised : "transparent" })}>
                       <Face face={one.face} hue={one.hue} size={30} state={one.state} />
                       <Text numberOfLines={1} style={{ flexShrink: 1, color: c.text, fontSize: type.small, fontWeight: "600" }}>{one.name}</Text>
+                      {one.waiting ? <Text style={{ color: c.warning, fontSize: type.tiny, fontWeight: "700" }}>{t.mateWaiting(one.waiting)}</Text> : null}
                       <View style={{ flex: 1 }} />
                       {one.state === "working" ? <ActivityIndicator size="small" color={c.warning} /> : one.state === "newReply" || one.state === "needsYou" || one.state === "error" ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: one.state === "needsYou" ? c.warning : one.state === "error" ? c.danger : c.accent }} /> : null}
                       <AgentMark id={one.agent} size={13} />

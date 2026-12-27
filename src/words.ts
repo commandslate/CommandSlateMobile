@@ -209,6 +209,7 @@ export const words = {
   mateAdd: "Add teammate",
   mateEdit: "Edit",
   mateClear: "Clear",
+  mateWaiting: (n: number) => `${n} waiting`,
   mateChatTab: "Chat",
   mateHomeTab: "Home",
   homeNeedsYou: "Needs you",

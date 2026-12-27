@@ -245,7 +245,7 @@ export type Act =
   | { verb: "mateRemove"; mate: string }
   | { verb: "team" }
   | { verb: "mate"; mate: string }
-  | { verb: "mateSay"; mate: string; text: string; photos?: string[] }
+  | { verb: "mateSay"; mate: string; text: string; photos?: string[]; refs?: string[] }
   | { verb: "mateTune"; mate: string; agent?: string; model?: string; effort?: string }
   | { verb: "mateClear"; mate: string }
   | { verb: "mateHome"; mate: string }
@@ -299,7 +299,7 @@ export type Spend = { turns: number; tokens: number; cost: number | null };
 export type Insights = { total: Spend; models: (Spend & { model: string })[]; days: (Spend & { day: string })[]; threads: (Spend & { title: string; space: string })[] };
 export type Group = { id: string; name: string; on: boolean };
 export type Accounts = { agent: string; name: string; on?: string; slots: { id: string; name: string; plan?: string; signedIn: boolean; system: boolean; limited?: true }[] };
-export type MateChat = { working: boolean; messages: ChatMessage[]; approvals?: ToolApproval[]; proposal?: { id: string; title: string; brief?: string; repo?: string; branch?: string; busy: boolean }; drafting?: string; workflowRuns?: WorkflowRun[]; started?: string };
+export type MateChat = { working: boolean; messages: ChatMessage[]; approvals?: ToolApproval[]; proposal?: { id: string; title: string; brief?: string; repo?: string; branch?: string; busy: boolean }; drafting?: string; commands?: string[]; workflowRuns?: WorkflowRun[]; started?: string };
 export type When = { on?: string; path?: string; source?: string; cron?: string; every?: string; at?: string; day?: string };
 export type MateHomeData = {
   automations: { id: string; name: string; prompt: string; when: When; paused: boolean; nextMs?: number }[];

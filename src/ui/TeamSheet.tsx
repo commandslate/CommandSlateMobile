@@ -66,7 +66,9 @@ const MATE_COMMANDS = ["deep-dive", "brainstorm"];
 
 export function TeamSheet(props: { onClose: () => void; space?: string | null; project?: string; first?: string; onThread?: (thread: string) => void }) {
   const { c } = useTheme();
-  const { ask, agents } = useSession();
+  const { ask, agents, threads } = useSession();
+  // What its chat offers, kept from the open: a poll brings messages alone.
+  const [commands, setCommands] = useState<string[]>(MATE_COMMANDS);
   const [clearing, setClearing] = useState(false);
   const [page, setPage] = useState<"chat" | "home">("chat");
   const [team, setTeam] = useState<Mate[] | null>(null);
@@ -84,7 +86,7 @@ export function TeamSheet(props: { onClose: () => void; space?: string | null; p
   }, [ask]);
   const read = useCallback(() => {
     if (!open) return;
-    ask({ verb: "mate", mate: open }).then((done) => done.mate && setChat(done.mate), () => undefined);
+    ask({ verb: "mate", mate: open }).then((done) => done.mate && (setChat(done.mate), done.mate.commands && setCommands(done.mate.commands)), () => undefined);
   }, [ask, open]);
   useEffect(() => {
     setChat(null);
@@ -126,11 +128,11 @@ export function TeamSheet(props: { onClose: () => void; space?: string | null; p
     }
   };
   /** Sends words, with any pictures, as the operator's turn; false keeps the draft. */
-  const say = async (words: string, photos?: string[]): Promise<boolean> => {
+  const say = async (words: string, photos?: string[], refs?: string[]): Promise<boolean> => {
     if (!open) return false;
     setSaid(null);
     try {
-      const done = await ask({ verb: "mateSay", mate: open, text: words, ...(photos ? { photos } : {}) });
+      const done = await ask({ verb: "mateSay", mate: open, text: words, ...(photos ? { photos } : {}), ...(refs ? { refs } : {}) });
       if (done.mate) setChat({ ...done.mate, working: true });
       atEnd.current = true;
       return true;
@@ -198,12 +200,12 @@ export function TeamSheet(props: { onClose: () => void; space?: string | null; p
             placeholder={t.teamSay(mate?.name ?? "")}
             working={working}
             away={false}
-            commands={MATE_COMMANDS}
-            others={[]}
+            commands={commands}
+            others={mate ? (threads ?? []).filter((one) => one.space === mate.space) : []}
             tuning={mate && agents.some((one) => one.id === mate.agent) ? { agents, agent: mate.agent, model: mate.model || undefined, effort: mate.effort || undefined, pickAgent: false, noBoost: true } : undefined}
             onTune={(pick) => void ask({ verb: "mateTune", mate: open, ...(pick.agent ? { agent: pick.agent } : {}), ...(pick.model ? { model: pick.model } : {}), ...(pick.effort ? { effort: pick.effort } : {}) }).then((done) => done.team && setTeam(done.team), (error) => setSaid(error instanceof NotDone && error.message ? t.notSent(error.message) : t.notSentUnknown))}
             onPhoto={(data) => ask({ verb: "photo", data }).then((done) => done.photo ?? null, () => null)}
-            onSend={(reply) => say(reply.text, reply.photos)}
+            onSend={(reply) => say(reply.text, reply.photos, reply.refs)}
             onStop={() => void act("mateStop")}
           />
           </View>

@@ -1,4 +1,4 @@
-import { Check, LogOut } from "lucide-react-native";
+import { Archive, Check, ChevronRight, LogOut } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Alert, Platform, Pressable, ScrollView, Switch, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -9,6 +9,7 @@ import type { Computer } from "../client";
 import { useSession } from "../session";
 import { setLook, space, TOUCH, type, useLook, useTheme, type Look } from "../theme";
 import { AgentMark, ProjectTile } from "../ui/Marks";
+import { ArchiveSheet, UsageLines } from "../ui/MoreSheets";
 import { Banner } from "../ui/parts";
 import { TAB_BAR_SPACE, TabBar, type Tab } from "../ui/TabBar";
 import type { Act, SpacePrefs } from "../wire";
@@ -58,6 +59,7 @@ export function SettingsScreen(props: { computer: Computer | null; onTab: (tab: 
   const space1 = spaces[Math.min(spaceAt, spaces.length - 1)];
   const [prefs, setPrefs] = useState<SpacePrefs | null>(null);
   const [prefRefused, setPrefRefused] = useState(false);
+  const [archive, setArchive] = useState(false);
   const via = space1?.thread;
   useEffect(() => {
     setPrefs(null);
@@ -116,6 +118,14 @@ export function SettingsScreen(props: { computer: Computer | null; onTab: (tab: 
           ))}
         </Group>
 
+        <Group title={t.threads}>
+          <Line first icon={<Archive size={18} color={c.text2} />} title={t.archiveList} value={t.archiveListAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={() => setArchive(true)} />
+        </Group>
+
+        <Group title={t.setUsage}>
+          <UsageLines />
+        </Group>
+
         <Group title={t.setList} note={prefRefused ? t.prefRefused : t.setListNote}>
           <Line first title={t.listFill} value={t.fills[rows.fill]} onPress={() => set("rowFill", next(["none", "soft", "card", "tone"] as const, rows.fill), "app")} />
           <Line title={t.listDensity} value={t.densities[rows.density]} onPress={() => set("rowDensity", next(["compact", "comfortable", "roomy"] as const, rows.density), "app")} />
@@ -150,6 +160,7 @@ export function SettingsScreen(props: { computer: Computer | null; onTab: (tab: 
           <Line first title={t.appName} value={`${t.setVersion} ${version}`} />
         </Group>
       </ScrollView>
+      {archive ? <ArchiveSheet onClose={() => setArchive(false)} /> : null}
       <TabBar at="settings" waiting={waiting} canNew={projects.length > 0} onTab={props.onTab} onNew={props.onNew} />
     </SafeAreaView>
   );

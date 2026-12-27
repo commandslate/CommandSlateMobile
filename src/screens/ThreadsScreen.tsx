@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, GitBranch, GitPullRequest, Moon, Timer, MessagesSquare, Plus, Search } from "lucide-react-native";
+import { ChevronDown, ChevronRight, GitBranch, GitPullRequest, Moon, Timer, MessagesSquare, Pin, Plus, Search } from "lucide-react-native";
 import { useMemo, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, SectionList, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -7,6 +7,7 @@ import { span } from "../ui/ChatParts";
 import { AgentMark, ProjectTile } from "../ui/Marks";
 import { TAB_BAR_SPACE, TabBar, type Tab } from "../ui/TabBar";
 import { useSession } from "../session";
+import { SearchSheet } from "../ui/MoreSheets";
 import { mono, radius, space, TOUCH, type, useTheme } from "../theme";
 import { Banner, Mark, Skeleton } from "../ui/parts";
 import type { PhoneThread, RowPart, Rows } from "../wire";
@@ -40,6 +41,8 @@ function Part(props: { part: RowPart; thread: PhoneThread; now: number }): React
     case "title":
       return (
         <Text numberOfLines={1} style={{ flexShrink: 1, color: c.text, fontSize: type.base, fontWeight: "500" }}>
+          {thread.pinned ? <Pin size={12} color={c.text3} /> : null}
+          {thread.pinned ? " " : ""}
           {thread.title || t.untitled}
         </Text>
       );
@@ -186,6 +189,7 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
   const shown = picked !== null && rail.some((one) => one.name === picked) ? picked : null;
   const [query, setQuery] = useState("");
   const sought = query.trim().toLowerCase();
+  const [said, setSaid] = useState<string | null>(null);
   const sections = useMemo(() => {
     const all = (threads ?? []).filter((one) => shown === null || one.space === shown).filter((one) => !sought || one.title.toLowerCase().includes(sought) || one.space.toLowerCase().includes(sought));
     const waiting = all.filter((one) => one.waiting);
@@ -246,6 +250,14 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
           </View>
           </View>
         }
+        ListFooterComponent={
+          sought.length >= 2 ? (
+            <Pressable accessibilityRole="button" onPress={() => setSaid(query.trim())} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: TOUCH, marginTop: space.lg, paddingHorizontal: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, backgroundColor: pressed ? c.raised : c.surface })}>
+              <Search size={16} color={c.text2} />
+              <Text numberOfLines={1} style={{ flex: 1, color: c.text, fontSize: type.small, fontWeight: "600" }}>{t.searchSaidFor(query.trim())}</Text>
+            </Pressable>
+          ) : undefined
+        }
         ListEmptyComponent={!threads ? <Skeleton rows={6} /> : <Text style={{ color: c.text3, fontSize: type.base, lineHeight: 22, paddingTop: space.xxl }}>{sought ? t.noMatches : t.noThreads}</Text>}
         renderSectionHeader={({ section }) =>
           section.project ? (
@@ -276,6 +288,7 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
         renderItem={({ item, section }) => <Row thread={item} rows={rows} now={now} inProject={section.project || shown !== null} onOpen={() => props.onOpen(item.id)} />}
       />
       </View>
+      {said !== null ? <SearchSheet first={said} onOpen={(thread) => (setSaid(null), props.onOpen(thread))} onClose={() => setSaid(null)} /> : null}
       <TabBar at="threads" waiting={(threads ?? []).filter((one) => one.waiting).length} canNew={projects.length > 0} onTab={props.onTab} onNew={() => props.onNew(projects.find((one) => one.name === shown)?.id)} />
     </SafeAreaView>
   );

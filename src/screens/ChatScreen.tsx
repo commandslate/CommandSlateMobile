@@ -1,4 +1,4 @@
-import { Archive, ArrowDown, ChevronLeft, ChevronRight, Ellipsis, Folder, GitBranch, GitPullRequest, MessagesSquare, Sparkles, SquareTerminal, Workflow, FileDiff, Pencil } from "lucide-react-native";
+import { Archive, ArrowDown, ChevronLeft, ChevronRight, Ellipsis, Folder, GitBranch, GitPullRequest, MessagesSquare, Pin, PinOff, Sparkles, SquareTerminal, Workflow, FileDiff, Pencil } from "lucide-react-native";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentRef } from "react";
 import { Animated, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -24,7 +24,7 @@ import type { Act, Chat, PhoneTuning } from "../wire";
 import { words as t } from "../words";
 
 /** What can be done to the thread itself: a sheet from the foot of the screen, then a box for a new name or a yes to archiving. */
-function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () => void; onGit: () => void; onFiles: () => void; onChecks: () => void; onPrs: () => void; onSides: () => void; onTerms: () => void; onRetitle: () => void; onRename: (title: string) => void; onArchive: () => void }) {
+function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () => void; onGit: () => void; onFiles: () => void; onChecks: () => void; onPrs: () => void; onSides: () => void; onTerms: () => void; onRetitle: () => void; pinned: boolean; onPin: () => void; onRename: (title: string) => void; onArchive: () => void }) {
   const { c } = useTheme();
   const [step, setStep] = useState<"menu" | "rename" | "archive">("menu");
   const [title, setTitle] = useState(props.title);
@@ -37,6 +37,7 @@ function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () =
           <SheetRow icon={<GitBranch size={17} color={c.text2} />} label={t.git} detail={t.gitAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onGit} />
           <SheetRow icon={<Pencil size={17} color={c.text2} />} label={t.rename} onPress={() => setStep("rename")} />
           <SheetRow icon={<Sparkles size={17} color={c.text2} />} label={t.retitle} detail={t.retitleAbout} onPress={props.onRetitle} />
+          <SheetRow icon={props.pinned ? <PinOff size={17} color={c.text2} /> : <Pin size={17} color={c.text2} />} label={props.pinned ? t.unpin : t.pin} onPress={props.onPin} />
           <SheetRow icon={<Workflow size={17} color={c.text2} />} label={t.checks} detail={t.checksAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onChecks} />
           <SheetRow icon={<GitPullRequest size={17} color={c.text2} />} label={t.prs} detail={t.prsAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onPrs} />
           <SheetRow icon={<SquareTerminal size={17} color={c.text2} />} label={t.terms} detail={t.termsAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onTerms} />
@@ -205,6 +206,8 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
           onSides={() => (setMenu(false), setPanel("sides"))}
           onTerms={() => (setMenu(false), setPanel("terms"))}
           onRetitle={() => (setMenu(false), void ask({ verb: "retitle", thread }))}
+          pinned={about?.pinned === true}
+          onPin={() => (setMenu(false), void ask({ verb: "pin", thread, pinned: about?.pinned !== true }))}
           onRename={(title) => (setMenu(false), void ask({ verb: "rename", thread, title }))}
           onArchive={() => (setMenu(false), void ask({ verb: "archive", thread }).then((done) => done && props.onBack()))}
         />

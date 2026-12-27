@@ -1,12 +1,13 @@
 // Sample threads, for looking around with no computer paired. It answers
 // the same asks the real link does, from memory, and reaches nothing.
 import type { Link } from "./link";
-import type { Act, Chat, ChatMessage, News, PhoneAgent, PhoneProject, PhoneThread, SideChat, SpacePrefs, Term } from "./wire";
+import type { Act, Archived, Chat, ChatMessage, News, PhoneAgent, PhoneProject, PhoneThread, SideChat, SpacePrefs, Term } from "./wire";
 
 const MIN = 60_000;
 const ago = (minutes: number) => new Date(Date.now() - minutes * MIN).toISOString();
 
 const demoSides: SideChat[] = [];
+const demoArchive: Archived[] = [{ id: "a-1", title: "Try the new gateway locally", space: "billing-api", at: "2026-12-20T10:00:00Z" }, { id: "a-2", title: "Old onboarding copy", space: "", at: "2026-12-11T10:00:00Z" }];
 const demoPrefs: SpacePrefs = { access: "full", away: "wait", questions: true, diffBase: "remote", agent: null };
 const demoTerms: Term[] = [{ id: "term1", title: "Terminal 1", running: true, run: false }, { id: "term2", title: "web dev", running: true, run: true }];
 const demoTerm: string[] = ["$ npm test", "", "> storefront@1.4.0 test", "> vitest run", "", " ✓ src/login.test.ts (3)", " ✓ src/cart.test.ts (7)", "", " Test Files  2 passed (2)", "$ "];
@@ -214,6 +215,13 @@ export function demoLink(): Link {
         if (asked.verb === "sideAsk") demoSides.push({ id: "s" + (demoSides.length + 1), title: asked.text.slice(0, 40), exchanges: [{ id: "x1", question: asked.text, answer: "From the thread so far: the wait is on the **session cookie**, set in `login.ts`. Nothing else reads it before the redirect.", state: "answered" }] });
         return { sides: [...demoSides] };
       }
+      if (asked.verb === "archived" || asked.verb === "restore") {
+        if (asked.verb === "restore") demoArchive.splice(demoArchive.findIndex((one) => one.id === asked.thread), 1);
+        return { archived: [...demoArchive] };
+      }
+      if (asked.verb === "pin") return {};
+      if (asked.verb === "search") return { hits: [{ thread: "t-rate", title: "Rate limit the public API", space: "billing-api", mine: false, at: Date.now(), text: `The limiter keys on the caller's token, so ${asked.text} is counted per key.`, start: 43, end: 43 + asked.text.length }] };
+      if (asked.verb === "usage") return { usage: [{ agent: "claude", name: "Claude Code", known: true, windows: [{ label: "5-hour limit", percent: 38, reset: "resets 4:10 pm" }, { label: "Weekly", percent: 72, reset: "resets Mon" }] }, { agent: "codex", name: "Codex", known: true, percent: 12, window: "Weekly", windows: [] }] };
       if (asked.verb === "prefs" || asked.verb === "prefSet") {
         if (asked.verb === "prefSet" && asked.thread) Object.assign(demoPrefs, { [asked.pref]: asked.value ?? (asked.pref === "agent" ? null : demoPrefs[asked.pref as keyof typeof demoPrefs]) });
         return asked.thread ? { prefs: { space: { ...demoPrefs } } } : { prefs: {} };

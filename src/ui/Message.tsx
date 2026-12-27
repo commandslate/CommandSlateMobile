@@ -17,7 +17,7 @@ export function toolName(tool: string): string {
 }
 
 /** The picture a step's tool goes by, so a run of steps reads at a glance. */
-function toolIcon(tool: string | undefined): typeof Wrench {
+export function toolIcon(tool: string | undefined): typeof Wrench {
   const name = (tool ?? "").toLowerCase();
   if (/bash|shell|command|exec|terminal/.test(name)) return Terminal;
   if (/edit|write|patch|notebook/.test(name)) return Pencil;
@@ -72,7 +72,7 @@ function Step(props: { icon?: typeof Wrench; verb: string; detail?: string; stat
   );
 }
 
-function ToolStep(props: { message: ChatMessage }) {
+export function ToolStep(props: { message: ChatMessage }) {
   const { c } = useTheme();
   const { text, detail, diff, result, tool, resolvedAt, resultIsError, operatorAnswers, diffStat, plan } = props.message;
   // A plan is drawn whole, in the open: it is what the agent means to do.

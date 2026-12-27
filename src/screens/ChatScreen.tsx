@@ -1,5 +1,5 @@
 import { Archive, ArrowDown, ChevronLeft, Ellipsis, FileDiff, Pencil } from "lucide-react-native";
-import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -7,9 +7,9 @@ import { NotDone } from "../client";
 import { useSession } from "../session";
 import { radius, space, TOUCH, type, useTheme } from "../theme";
 import { ApprovalCard, QuestionCard } from "../ui/Asks";
-import { GoalBar, LimitCard, SubAgentCard, Working, count, span } from "../ui/ChatParts";
+import { GoalBar, LimitCard, Working, count, span } from "../ui/ChatParts";
+import { Timeline } from "../ui/Timeline";
 import { Composer } from "../ui/Composer";
-import { Message } from "../ui/Message";
 import { AgentMark } from "../ui/Marks";
 import { Banner, Button, Mark, Skeleton } from "../ui/parts";
 import type { Act, PhoneTuning } from "../wire";
@@ -129,6 +129,8 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
   }, [rows, read]);
   const note = { color: c.text3, fontSize: type.small, textAlign: "center" } as const;
   const [behind, setBehind] = useState(false);
+  const { ask: askComputer } = session;
+  const fetchShown = useCallback((message: string) => askComputer({ verb: "shown", thread, message }).then((done) => done.shown ?? null, () => null), [askComputer, thread]);
   // The turn under way is timed from the operator's last words; a finished one from its end.
   const asked = chat?.messages.findLast((one) => one.kind === "user");
   const ended = chat?.turns?.at(-1);
@@ -195,13 +197,7 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
               {chat && chat.messages.length === 0 ? <Text style={note}>{t.emptyChat}</Text> : null}
             </View>
           }
-          {chat?.messages.map((message) => (
-            <View key={message.id} style={{ gap: space.md }}>
-              <Message message={message} />
-              {chat.subAgents?.filter((one) => one.messageId === message.id).map((one) => <SubAgentCard key={one.id} agent={one} />)}
-            </View>
-          ))}
-          {chat?.subAgents?.filter((one) => !one.messageId || !chat.messages.some((message) => message.id === one.messageId)).filter((one) => one.status === "running").map((one) => <SubAgentCard key={one.id} agent={one} />)}
+          {chat ? <Timeline messages={chat.messages} working={chat.working} subAgents={chat.subAgents} workflowRuns={chat.workflowRuns} fetchShown={fetchShown} /> : null}
           {took ? <Text style={{ color: c.textOff, fontSize: type.tiny, fontVariant: ["tabular-nums"] }}>{took}</Text> : null}
           {chat?.usageLimit ? <LimitCard limit={chat.usageLimit} /> : null}
           {

@@ -1,10 +1,10 @@
 // The open chat as the computer pushes it: a whole read first, then only
 // what moved, and older pages on request. The same folding the desktop does
 // in `renderer/chat/_lib/chatSync.ts`, for the keys this app draws.
-import type { Chat, ChatMessage, ChatUpdate, SubAgent, TurnEnd } from "./wire";
+import type { Chat, ChatMessage, ChatUpdate, SubAgent, TurnEnd, WorkflowRun } from "./wire";
 
 /** The keys an update carries only when they moved, null when they went. */
-const META = ["working", "waking", "approvals", "question", "queued", "repoRequest", "slashCommands", "turns", "turnOutputTokens", "usageLimit", "goal", "subAgents"] as const;
+const META = ["working", "waking", "approvals", "question", "queued", "repoRequest", "slashCommands", "turns", "turnOutputTokens", "usageLimit", "goal", "subAgents", "workflowRuns"] as const;
 
 function chatOf(u: ChatUpdate): Chat {
   const chat: Chat = { threadId: u.threadId, working: u.working ?? false, more: u.more ?? false, messages: u.messages ?? [] };
@@ -66,6 +66,7 @@ export function applyUpdate(chat: Chat | null, u: ChatUpdate): Chat | undefined 
     // A delta names only the turns and agents that moved; the rest are kept.
     else if (key === "turns") next.turns = [...new Map([...(chat.turns ?? []), ...(v as TurnEnd[])].map((one) => [one.endedAt, one])).values()].sort((a, b) => a.endedAt - b.endedAt);
     else if (key === "subAgents") next.subAgents = [...new Map([...(chat.subAgents ?? []), ...(v as SubAgent[])].map((one) => [one.id, one])).values()];
+    else if (key === "workflowRuns") next.workflowRuns = [...new Map([...(chat.workflowRuns ?? []), ...(v as WorkflowRun[])].map((one) => [one.id, one])).values()];
     else (next as Record<string, unknown>)[key] = v;
   }
   next.working = next.working ?? false;

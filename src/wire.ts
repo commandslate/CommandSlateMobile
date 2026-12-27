@@ -46,14 +46,24 @@ export type ChatMessage = {
   handoff?: { from: string; to: string };
   forkedFrom?: { threadId: string; title: string };
   brought?: { kind: "side" | "fork"; title: string };
+  /** A file the agent showed here; its bytes come when asked for. */
+  shown?: { title: string; kind: ShownKind };
 };
+
+export type ShownKind = "image" | "page" | "text";
+/** A shown file's bytes, base64. */
+export type Shown = { title: string; kind: ShownKind; mime: string; data: string };
+
+export type WorkflowAgent = { label: string; phase?: string; state: "queued" | "running" | "done" | "failed"; activity?: string; error?: string; tokens: number; model?: string };
+/** A workflow an agent launched: many agents run to one script. */
+export type WorkflowRun = { id: string; messageId?: string; name?: string; summary?: string; status: "running" | "completed" | "failed" | "stopped"; detail?: string; result?: string; startedAt: number; endedAt?: number; durationMs?: number; phases: string[]; totalTokens: number; agents: WorkflowAgent[] };
 
 export type ChatTodo = { text: string; status: "pending" | "inProgress" | "completed"; activeForm?: string };
 export type TurnEnd = { endedAt: number; outputTokens?: number };
 export type UsageLimit = { status: "allowed" | "warning" | "reached"; resetsAt?: number; resetLabel?: string; window?: string; phase?: string };
 export type ChatGoal = { objective: string; status: "pursuing" | "paused" | "blocked" | "complete"; note?: string; elapsedMs: number };
 /** An agent the thread's agent started. */
-export type SubAgent = { id: string; messageId?: string; name?: string; description?: string; prompt?: string; answer?: string; model?: string; status: string; startedAt?: number; endedAt?: number; lastActivity?: string; toolCalls: number; tokens?: number; todos?: ChatTodo[] };
+export type SubAgent = { id: string; messageId?: string; name?: string; description?: string; prompt?: string; answer?: string; model?: string; status: string; startedAt?: number; endedAt?: number; lastActivity?: string; toolCalls: number; tokens?: number; todos?: ChatTodo[]; feed?: ChatMessage[] };
 
 export type ToolApproval = {
   requestId: string;
@@ -96,6 +106,7 @@ export type ChatUpdate = {
   usageLimit?: UsageLimit | null;
   goal?: ChatGoal | null;
   subAgents?: SubAgent[] | null;
+  workflowRuns?: WorkflowRun[] | null;
 };
 
 /** A project a thread can be started in. Its id is the computer's own; an empty name is the home of threads with no project. */
@@ -119,6 +130,7 @@ export type Chat = {
   usageLimit?: UsageLimit;
   goal?: ChatGoal;
   subAgents?: SubAgent[];
+  workflowRuns?: WorkflowRun[];
   sync?: { epoch: number; version: number; cursor?: string };
 };
 
@@ -172,9 +184,10 @@ export type Act =
   | { verb: "rename"; thread: string; title: string }
   | { verb: "archive"; thread: string }
   | { verb: "changes"; thread: string }
+  | { verb: "shown"; thread: string; message: string }
   | { verb: "diff"; thread: string; turn: string; repo: string };
 
 /** What an ask answers: the chat page an `earlier` asked for, the thread a `start` made, a thread's `changes`, or a turn's `diff`. */
-export type Done = { page?: ChatUpdate; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
+export type Done = { shown?: Shown; page?: ChatUpdate; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
 
 export type Answer = { dismissed: true } | { selected: string[]; freeText?: string };

@@ -46,53 +46,6 @@ export function Plan(props: { todos: ChatTodo[] }) {
   );
 }
 
-/** An agent the thread's agent started: what it was asked, how it stands, what it answered. */
-export function SubAgentCard(props: { agent: SubAgent }) {
-  const { c } = useTheme();
-  const { agent } = props;
-  const [open, setOpen] = useState(false);
-  const running = agent.status === "running";
-  const bad = agent.status === "failed" || agent.status === "aborted";
-  const took = agent.startedAt !== undefined && agent.endedAt !== undefined ? span(agent.endedAt - agent.startedAt) : null;
-  const facts = [t.agentStatus[agent.status] ?? agent.status, took, agent.toolCalls > 0 ? t.toolCalls(agent.toolCalls) : null, agent.tokens ? t.tokens(count(agent.tokens)) : null].filter(Boolean).join(" · ");
-  return (
-    <View style={{ borderRadius: radius.xl, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, overflow: "hidden" }}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((was) => !was)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.lg, padding: space.lg + 2, backgroundColor: pressed ? c.raised : "transparent" })}>
-        <Mark state={running ? "working" : "idle"} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text numberOfLines={1} style={{ color: c.text, fontSize: type.small + 1, fontWeight: "600" }}>
-            {agent.description || agent.name || t.subAgent}
-          </Text>
-          <Text numberOfLines={1} style={{ color: bad ? c.danger : c.text3, fontSize: type.tiny }}>
-            {running && agent.lastActivity ? agent.lastActivity : facts}
-          </Text>
-        </View>
-        <ChevronRight size={16} color={c.textOff} style={{ transform: [{ rotate: open ? "90deg" : "0deg" }] }} />
-      </Pressable>
-      {open ? (
-        <View style={{ paddingHorizontal: space.lg + 2, paddingBottom: space.lg + 2, gap: space.lg }}>
-          {agent.name && agent.model ? <Text style={{ color: c.textOff, fontSize: type.tiny }}>{t.agentOn(agent.name, agent.model)}</Text> : null}
-          {agent.todos?.length ? <Plan todos={agent.todos} /> : null}
-          {agent.prompt ? (
-            <View style={{ gap: space.sm }}>
-              <Text style={{ color: c.text3, fontSize: type.tiny, fontWeight: "700" }}>{t.agentAsked}</Text>
-              <Text selectable style={{ color: c.text2, fontSize: type.small, lineHeight: 19 }}>
-                {agent.prompt}
-              </Text>
-            </View>
-          ) : null}
-          {agent.answer ? (
-            <View style={{ gap: space.sm }}>
-              <Text style={{ color: c.text3, fontSize: type.tiny, fontWeight: "700" }}>{t.agentAnswered}</Text>
-              <Markdown text={agent.answer} />
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
 /** The goal the agent keeps working toward between turns. */
 export function GoalBar(props: { goal: ChatGoal }) {
   const { c } = useTheme();

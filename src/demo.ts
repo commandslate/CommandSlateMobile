@@ -79,7 +79,32 @@ function sample(): { threads: PhoneThread[]; chats: Map<string, Chat> } {
     messages: [
       say("user", "Move us to version 9 of the payments SDK."),
       say("assistant", "Version 9 renames three calls and drops one. I'm working through each place they are used."),
-      say("tool", "Run", { tool: "Bash", detail: "npm test -- payments" }),
+      say("tool", "Read a file", { tool: "Read", detail: "src/pay/charge.ts", resolvedAt: Date.now() }),
+      say("tool", "Read a file", { tool: "Read", detail: "src/pay/refund.ts", resolvedAt: Date.now() }),
+      say("tool", "Searched the code", { tool: "Grep", detail: "createCharge", resolvedAt: Date.now(), result: "9 matches in 4 files" }),
+      say("tool", "Ran a command", { tool: "Bash", detail: "npm ls @pay/sdk", resolvedAt: Date.now(), result: "@pay/sdk@8.4.1" }),
+      say("tool", "Started a sub-agent", { id: "spawn1", tool: "Task", detail: "Find every renamed call", resolvedAt: Date.now() }),
+      say("tool", "Started a sub-agent", { id: "spawn2", tool: "Task", detail: "Check the webhook handlers" }),
+      say("tool", "Edited a file", { tool: "Edit", detail: "src/pay/charge.ts", resolvedAt: Date.now(), diff: "-  sdk.createCharge(amount)\n+  sdk.charges.create({ amount })", diffStat: { added: 1, removed: 1 } }),
+      say("assistant", "The charge path is moved over. Here is the checkout after the change, and a page to try the new error states."),
+      say("tool", "Showed a file", { id: "shot1", tool: "mcp__commandslate-mcp__show_in_chat", resolvedAt: Date.now(), shown: { title: "Checkout after the change", kind: "image" } }),
+      say("tool", "Showed a file", { id: "page1", tool: "mcp__commandslate-mcp__show_in_chat", resolvedAt: Date.now(), shown: { title: "Error states", kind: "page" } }),
+      say("tool", "Workflow", { id: "wf1", tool: "Workflow", detail: "migrate-callers" }),
+      say("tool", "Ran a command", { tool: "Bash", detail: "npm test -- payments" }),
+    ],
+    subAgents: [
+      { id: "a1", messageId: "spawn1", description: "Find every renamed call", name: "Explore", model: "haiku", status: "finished", startedAt: Date.now() - 200000, endedAt: Date.now() - 120000, toolCalls: 12, tokens: 20300, prompt: "List every call to createCharge, createRefund and listCharges.", answer: "**14 calls** in 6 files. The list is in `notes/calls.md`.", feed: [say("tool", "Searched the code", { tool: "Grep", detail: "createRefund", resolvedAt: Date.now() }), say("tool", "Read a file", { tool: "Read", detail: "src/pay/refund.ts", resolvedAt: Date.now() }), say("assistant", "Found them all.")] },
+      { id: "a2", messageId: "spawn2", description: "Check the webhook handlers", name: "Explore", status: "running", startedAt: Date.now() - 60000, toolCalls: 3, lastActivity: "Reading src/hooks/paid.ts", feed: [say("tool", "Read a file", { tool: "Read", detail: "src/hooks/paid.ts" })] },
+    ],
+    workflowRuns: [
+      { id: "w1", messageId: "wf1", name: "migrate-callers", status: "running", startedAt: Date.now() - 95000, phases: ["Rewrite", "Verify"], totalTokens: 48200, agents: [
+        { label: "rewrite:cart", phase: "Rewrite", state: "done", tokens: 9100 },
+        { label: "rewrite:checkout", phase: "Rewrite", state: "done", tokens: 12400 },
+        { label: "rewrite:admin", phase: "Rewrite", state: "running", activity: "Editing src/admin/refunds.ts", tokens: 7700 },
+        { label: "verify:cart", phase: "Verify", state: "running", activity: "Running npm test -- cart", tokens: 3000 },
+        { label: "verify:checkout", phase: "Verify", state: "queued", tokens: 0 },
+        { label: "verify:admin", phase: "Verify", state: "failed", error: "2 tests failed in refunds.spec.ts", tokens: 16000 },
+      ] },
     ],
   });
   chats.set("t4", {
@@ -174,6 +199,10 @@ export function demoLink(): Link {
         publish();
         return {};
       }
+      if (asked.verb === "shown")
+        return asked.message === "page1"
+          ? { shown: { title: "Error states", kind: "page", mime: "text/html", data: btoa('<body style="font:16px system-ui;padding:24px"><h2>Card declined</h2><p id="n">Tapped 0 times</p><button style="font:inherit;padding:12px 18px" onclick="n.textContent=\'Tapped \'+(++window.k||(window.k=1))+\' times\'">Try again</button></body>') } }
+          : { shown: { title: "Checkout after the change", kind: "image", mime: "image/svg+xml", data: btoa('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400"><rect width="640" height="400" fill="#eef1f6"/><rect x="40" y="40" width="560" height="60" rx="10" fill="#fff"/><rect x="40" y="120" width="360" height="240" rx="10" fill="#fff"/><rect x="420" y="120" width="180" height="240" rx="10" fill="#5b8def"/></svg>') } };
       if (asked.verb === "photo") return { photo: "0".repeat(32) };
       const chat = chats.get(asked.thread);
       if (!chat) return {};

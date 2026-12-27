@@ -3,7 +3,7 @@
 import { Bot, MessageSquare } from "lucide-react-native";
 import { Image, Text, View } from "react-native";
 // The style-aware drawer: a logo that colours itself through a style sheet or style attributes keeps its colours.
-import { SvgCssXml as SvgXml } from "react-native-svg/css";
+import { SvgCss as SvgXml } from "react-native-svg/css";
 
 import { MARKS } from "../marks";
 import { useTheme } from "../theme";

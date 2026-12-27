@@ -221,6 +221,7 @@ export type Act =
   | { verb: "files"; thread: string; repo: string; path?: string }
   | { verb: "file"; thread: string; repo: string; path: string }
   | { verb: "fileSave"; thread: string; repo: string; path: string; text: string; version: string }
+  | { verb: "checks"; thread: string }
   | { verb: "git"; thread: string }
   | { verb: "gitDo"; thread: string; repo: string; op: GitOp; message?: string }
   | { verb: "runs"; thread: string }
@@ -235,8 +236,10 @@ export type PhoneRun = { id: string; title: string; at: string; byAgent: boolean
 export type GitOp = "commit" | "fetch" | "pull" | "push";
 /** One repo of a thread, where its agent works in it. */
 export type GitRepo = { id: string; name: string; branch?: string; upstream: boolean; ahead: number; behind: number; changed: number; added: number; removed: number; conflicts: number; error?: string };
+export type CheckState = "failed" | "running" | "pending" | "passed" | "skipped";
+export type Checks = { name: string; branch: string; note: string; state?: CheckState; checks: { name: string; state: CheckState; optional?: true }[] };
 export type FileEntry = { name: string; dir: boolean; size?: number };
 export type PhoneFile = { kind: "text"; text: string; version: string } | { kind: "refused"; why: string };
-export type Done = { folder?: { entries: FileEntry[]; cut: boolean }; file?: PhoneFile; saved?: { ok: true; version: string } | { ok: false; why: string }; git?: GitRepo[]; gitDone?: { ok: boolean; message: string }; runs?: PhoneRun[]; preview?: string; shown?: Shown; page?: ChatUpdate; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
+export type Done = { checks?: Checks[]; folder?: { entries: FileEntry[]; cut: boolean }; file?: PhoneFile; saved?: { ok: true; version: string } | { ok: false; why: string }; git?: GitRepo[]; gitDone?: { ok: boolean; message: string }; runs?: PhoneRun[]; preview?: string; shown?: Shown; page?: ChatUpdate; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
 
 export type Answer = { dismissed: true } | { selected: string[]; freeText?: string };

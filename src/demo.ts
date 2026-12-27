@@ -205,6 +205,7 @@ export function demoLink(): Link {
         publish();
         return {};
       }
+      if (asked.verb === "checks") return { checks: [{ name: "billing-api", branch: "chore/payments-sdk-9", note: "none", state: "failed", checks: [{ name: "lint", state: "passed" }, { name: "unit tests", state: "failed" }, { name: "e2e", state: "running" }, { name: "preview deploy", state: "skipped", optional: true }] }, { name: "storefront-web", branch: "chore/payments-sdk-9", note: "unpushed", checks: [] }] };
       if (asked.verb === "files") return { folder: { cut: false, entries: asked.path ? [{ name: "charges.ts", dir: false, size: 2140 }, { name: "refunds.ts", dir: false, size: 980 }] : [{ name: "src", dir: true }, { name: "README.md", dir: false, size: 512 }, { name: "logo.png", dir: false, size: 48213 }] } };
       if (asked.verb === "file") return { file: asked.path.endsWith(".png") ? { kind: "refused", why: "binary" } : { kind: "text", version: "v1", text: "import { sdk } from \"./sdk\";\n\nexport async function charge(amount: number) {\n  return sdk.charges.create({ amount });\n}\n" } };
       if (asked.verb === "fileSave") return { saved: { ok: true, version: "v" + Date.now() } };

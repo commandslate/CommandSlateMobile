@@ -1,4 +1,4 @@
-import { Archive, ArrowDown, ChevronLeft, ChevronRight, Ellipsis, Folder, GitBranch, FileDiff, Pencil } from "lucide-react-native";
+import { Archive, ArrowDown, ChevronLeft, ChevronRight, Ellipsis, Folder, GitBranch, Workflow, FileDiff, Pencil } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -9,6 +9,7 @@ import { radius, space, TOUCH, type, useTheme } from "../theme";
 import { ApprovalCard, QuestionCard } from "../ui/Asks";
 import { GoalBar, LimitCard, Working, count, span } from "../ui/ChatParts";
 import { RunBar } from "../ui/RunBar";
+import { ChecksSheet } from "../ui/ChecksSheet";
 import { FilesSheet } from "../ui/FilesSheet";
 import { GitSheet } from "../ui/GitSheet";
 import { Sheet, SheetGroup, SheetRow } from "../ui/Sheet";
@@ -20,7 +21,7 @@ import type { Act, PhoneTuning } from "../wire";
 import { words as t } from "../words";
 
 /** What can be done to the thread itself: a sheet from the foot of the screen, then a box for a new name or a yes to archiving. */
-function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () => void; onGit: () => void; onFiles: () => void; onRename: (title: string) => void; onArchive: () => void }) {
+function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () => void; onGit: () => void; onFiles: () => void; onChecks: () => void; onRename: (title: string) => void; onArchive: () => void }) {
   const { c } = useTheme();
   const [step, setStep] = useState<"menu" | "rename" | "archive">("menu");
   const [title, setTitle] = useState(props.title);
@@ -32,6 +33,7 @@ function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () =
           <SheetRow icon={<Folder size={17} color={c.text2} />} label={t.files} detail={t.filesAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onFiles} />
           <SheetRow icon={<GitBranch size={17} color={c.text2} />} label={t.git} detail={t.gitAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onGit} />
           <SheetRow icon={<Pencil size={17} color={c.text2} />} label={t.rename} onPress={() => setStep("rename")} />
+          <SheetRow icon={<Workflow size={17} color={c.text2} />} label={t.checks} detail={t.checksAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onChecks} />
           <SheetRow danger icon={<Archive size={17} color={c.danger} />} label={t.archive} detail={t.archiveAbout} onPress={() => setStep("archive")} />
         </SheetGroup>
       ) : step === "rename" ? (
@@ -86,6 +88,7 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
   const [menu, setMenu] = useState(false);
   const [git, setGit] = useState(false);
   const [files, setFiles] = useState(false);
+  const [checks, setChecks] = useState(false);
   /** Asks, and says so when it did not go through; true when it did. */
   const ask = async (asked: Act): Promise<boolean> => {
     setRefused(null);
@@ -158,6 +161,7 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
           </Pressable>
         ) : null}
       </View>
+      {checks ? <ChecksSheet thread={thread} onClose={() => setChecks(false)} /> : null}
       {files ? <FilesSheet thread={thread} onClose={() => setFiles(false)} /> : null}
       {git ? <GitSheet thread={thread} onClose={() => setGit(false)} /> : null}
       {menu ? (
@@ -167,6 +171,7 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
           onChanges={() => (setMenu(false), props.onChanges())}
           onGit={() => (setMenu(false), setGit(true))}
           onFiles={() => (setMenu(false), setFiles(true))}
+          onChecks={() => (setMenu(false), setChecks(true))}
           onRename={(title) => (setMenu(false), void ask({ verb: "rename", thread, title }))}
           onArchive={() => (setMenu(false), void ask({ verb: "archive", thread }).then((done) => done && props.onBack()))}
         />

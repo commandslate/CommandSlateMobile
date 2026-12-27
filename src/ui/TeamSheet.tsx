@@ -1,5 +1,5 @@
 // The team: each teammate with how it stands, and its chat with the operator.
-import { ChevronRight, Users } from "lucide-react-native";
+import { ChevronRight, Plus, Users } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 
@@ -12,6 +12,7 @@ import { words as t } from "../words";
 import { hueColour } from "../face";
 import { Face } from "./Face";
 import { AgentMark } from "./Marks";
+import { MateForm } from "./MateForm";
 import { Message } from "./Message";
 import { Button } from "./parts";
 import { SayBox } from "./SayBox";
@@ -53,17 +54,19 @@ function NoTeam() {
       </View>
       <Text style={{ color: c.text, fontSize: type.headline, fontWeight: "700", textAlign: "center" }}>{t.teamEmptyTitle}</Text>
       <Text style={{ color: c.text2, fontSize: type.base, lineHeight: 22, textAlign: "center" }}>{t.teamEmptyBody}</Text>
-      <Text style={{ color: c.text3, fontSize: type.small, textAlign: "center" }}>{t.teamEmptyHow}</Text>
     </View>
   );
 }
 
-export function TeamSheet(props: { onClose: () => void }) {
+export function TeamSheet(props: { onClose: () => void; space?: string | null; project?: string }) {
   const { c } = useTheme();
   const { ask } = useSession();
   const [team, setTeam] = useState<Mate[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  const [form, setForm] = useState<"new" | "edit" | null>(null);
+  // In a project, its own team alone.
+  const mine = team && props.space != null ? team.filter((one) => one.space === props.space) : team;
   const [chat, setChat] = useState<{ working: boolean; messages: ChatMessage[] } | null>(null);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -107,12 +110,14 @@ export function TeamSheet(props: { onClose: () => void }) {
   };
 
   return (
-    <Sheet tall flush onClose={props.onClose} title={mate?.name ?? t.team} subtitle={mate ? roleName(mate) || t.teamMate : undefined} lead={mate ? <Face face={mate.face} hue={mate.hue} size={30} state={mate.state} /> : <Users size={18} color={c.text2} />} trail={open ? <Button kind="quiet" label={t.teamAll} onPress={() => setOpen(null)} /> : undefined}>
-      {!open ? (
+    <Sheet tall flush onClose={props.onClose} title={form === "new" ? t.mateNew : (mate?.name ?? (props.space ? t.teamOf(props.space) : t.team))} subtitle={mate ? roleName(mate) || t.teamMate : undefined} lead={mate ? <Face face={mate.face} hue={mate.hue} size={30} state={mate.state} /> : <Users size={18} color={c.text2} />} trail={form ? undefined : open ? <View style={{ flexDirection: "row" }}><Button kind="quiet" label={t.mateEdit} onPress={() => setForm("edit")} /><Button kind="quiet" label={t.teamAll} onPress={() => setOpen(null)} /></View> : undefined}>
+      {form ? (
+        <MateForm mate={form === "edit" ? mate : undefined} project={props.project} onCancel={() => setForm(null)} onDone={(next) => (setTeam(next), setForm(null), next.some((one) => one.id === open) || setOpen(null))} />
+      ) : !open ? (
         <ScrollView>
           {failed ? <Text style={{ color: c.text3, fontSize: type.small, textAlign: "center", margin: space.xxl }}>{t.teamFailed}</Text> : !team ? <ActivityIndicator color={c.text3} style={{ marginTop: space.xxl }} /> : null}
-          {team && team.length === 0 ? <NoTeam /> : null}
-          {(team ?? []).map((one) => (
+          {mine && mine.length === 0 ? <NoTeam /> : null}
+          {(mine ?? []).map((one) => (
             <Pressable key={one.id} accessibilityRole="button" onPress={() => (tap(), setOpen(one.id))} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.lg, minHeight: TOUCH + 16, paddingHorizontal: space.xl, backgroundColor: pressed ? c.raised : "transparent", borderBottomWidth: 1, borderBottomColor: c.border })}>
               <Face face={one.face} hue={one.hue} size={46} state={one.state} />
               <View style={{ flex: 1, gap: 2 }}>
@@ -125,6 +130,12 @@ export function TeamSheet(props: { onClose: () => void }) {
               {one.state === "working" ? <ActivityIndicator size="small" color={c.warning} /> : <ChevronRight size={16} color={c.textOff} />}
             </Pressable>
           ))}
+          {mine ? (
+            <View style={{ padding: space.xl, gap: space.md }}>
+              <Button icon={<Plus size={16} color={c.onAccent} />} label={t.mateAdd} disabled={!props.project} onPress={() => setForm("new")} />
+              {!props.project ? <Text style={{ color: c.text3, fontSize: type.small, textAlign: "center" }}>{t.teamPickProject}</Text> : null}
+            </View>
+          ) : null}
         </ScrollView>
       ) : (
         <View style={{ flex: 1 }}>

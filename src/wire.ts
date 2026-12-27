@@ -240,6 +240,9 @@ export type Act =
   | { verb: "groups"; thread: string }
   | { verb: "group"; thread: string; group?: string }
   | { verb: "insights" }
+  | { verb: "mateForm"; mate?: string }
+  | { verb: "mateSave"; mate?: string; project?: string; name: string; role?: string; job?: string; hue: number; agent: string; face: Record<string, string | number> }
+  | { verb: "mateRemove"; mate: string }
   | { verb: "team" }
   | { verb: "mate"; mate: string }
   | { verb: "mateSay"; mate: string; text: string }
@@ -285,6 +288,6 @@ export type Mate = { face?: Record<string, string | number>; activity?: string; 
 export type Archived = { id: string; title: string; space: string; at: string };
 export type Hit = { thread: string; title: string; space: string; mine: boolean; at: number; text: string; start: number; end: number };
 export type Usage = { agent: string; name: string; known: boolean; percent?: number; window?: string; reset?: string; windows: { label: string; percent: number; reset?: string }[] };
-export type Done = { groups?: Group[]; insights?: Insights; team?: Mate[]; mate?: { working: boolean; messages: ChatMessage[] }; archived?: Archived[]; hits?: Hit[]; more?: boolean; usage?: Usage[]; prefs?: { space?: SpacePrefs }; opened?: string; prs?: Requests[]; sides?: SideChat[]; terms?: Term[]; term?: { text: string; running: boolean }; checks?: Checks[]; folder?: { entries: FileEntry[]; cut: boolean }; file?: PhoneFile; saved?: { ok: true; version: string } | { ok: false; why: string }; git?: GitRepo[]; gitDone?: { ok: boolean; message: string }; runs?: PhoneRun[]; preview?: string; shown?: Shown; page?: ChatUpdate; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
+export type Done = { form?: { roles: string[]; mate?: { name: string; role?: string; job: string; hue: number; agent: string; face: Record<string, string | number> } }; groups?: Group[]; insights?: Insights; team?: Mate[]; mate?: { working: boolean; messages: ChatMessage[] }; archived?: Archived[]; hits?: Hit[]; more?: boolean; usage?: Usage[]; prefs?: { space?: SpacePrefs }; opened?: string; prs?: Requests[]; sides?: SideChat[]; terms?: Term[]; term?: { text: string; running: boolean }; checks?: Checks[]; folder?: { entries: FileEntry[]; cut: boolean }; file?: PhoneFile; saved?: { ok: true; version: string } | { ok: false; why: string }; git?: GitRepo[]; gitDone?: { ok: boolean; message: string }; runs?: PhoneRun[]; preview?: string; shown?: Shown; page?: ChatUpdate; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
 
 export type Answer = { dismissed: true } | { selected: string[]; freeText?: string };

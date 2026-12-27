@@ -318,7 +318,7 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
       </View>
       {said !== null ? <SearchSheet first={said} onOpen={(thread) => (setSaid(null), props.onOpen(thread))} onClose={() => setSaid(null)} /> : null}
       {heldThread ? <ThreadActions thread={heldThread} onClose={() => setHeld(null)} /> : null}
-      {team ? <TeamSheet onClose={() => setTeam(false)} /> : null}
+      {team ? <TeamSheet space={shown} project={projects.find((one) => one.name === shown)?.id} onClose={() => setTeam(false)} /> : null}
       <TabBar at="threads" waiting={(threads ?? []).filter((one) => one.waiting).length} canNew={projects.length > 0} onTab={props.onTab} onNew={() => props.onNew(projects.find((one) => one.name === shown)?.id)} />
     </SafeAreaView>
   );

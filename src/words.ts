@@ -192,6 +192,7 @@ export const words = {
   team: "Team",
   teamMate: "Teammate",
   teamAll: "All",
+  pickProject: "Pick a project",
   mateAdd: "Add teammate",
   mateEdit: "Edit",
   mateNew: "New teammate",

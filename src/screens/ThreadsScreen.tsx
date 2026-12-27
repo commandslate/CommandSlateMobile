@@ -1,6 +1,6 @@
-import { ChevronDown, ChevronRight, GitBranch, GitPullRequest, Moon, Timer, MessagesSquare, Pin, Plus, Search, Users } from "lucide-react-native";
+import { Check, ChevronDown, ChevronRight, GitBranch, GitPullRequest, Moon, Timer, MessagesSquare, Pin, Plus, Search, Users } from "lucide-react-native";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ActivityIndicator, Pressable, ScrollView, SectionList, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, SectionList, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { span } from "../ui/ChatParts";
@@ -10,6 +10,7 @@ import { useSession } from "../session";
 import { tap } from "../touch";
 import { SearchSheet } from "../ui/MoreSheets";
 import { Face } from "../ui/Face";
+import { Sheet, SheetGroup, SheetRow } from "../ui/Sheet";
 import { TeamSheet } from "../ui/TeamSheet";
 import { ThreadActions } from "../ui/ThreadActions";
 import { mono, radius, space, TOUCH, type, useTheme } from "../theme";
@@ -165,18 +166,6 @@ function Row(props: { thread: PhoneThread; rows: Rows; now: number; inProject: b
   );
 }
 
-/** One round button on the rail: squarer when it is the one shown, with a mark at its edge, and a dot when a thread of it waits on the operator. */
-function RailButton(props: { label: string; on: boolean; waiting: boolean; tile?: boolean; children: React.ReactNode; onPress: () => void }) {
-  const { c } = useTheme();
-  return (
-    <Pressable accessibilityRole="tab" accessibilityLabel={props.label} accessibilityState={{ selected: props.on }} onPress={props.onPress} style={{ width: RAIL, height: 52, alignItems: "center", justifyContent: "center" }}>
-      {props.on ? <View style={{ position: "absolute", left: 0, width: 3, height: 28, borderTopRightRadius: 3, borderBottomRightRadius: 3, backgroundColor: c.text }} /> : null}
-      {props.tile ? <View style={{ opacity: props.on ? 1 : 0.82 }}>{props.children}</View> : <View style={{ width: 44, height: 44, borderRadius: props.on ? 14 : 22, alignItems: "center", justifyContent: "center", backgroundColor: props.on ? c.raised : c.surface, borderWidth: 1, borderColor: c.border }}>{props.children}</View>}
-      {props.waiting ? <View style={{ position: "absolute", right: 8, top: 4, width: 12, height: 12, borderRadius: 6, backgroundColor: c.warning, borderWidth: 2, borderColor: c.bg }} /> : null}
-    </Pressable>
-  );
-}
-const RAIL = 64;
 
 /** [id]: the project a thread can be started in from this part's heading. */
 type Part = { key: string; title: string; project: boolean; id?: string; count: number; data: PhoneThread[] };
@@ -204,7 +193,8 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
   const [team, setTeam] = useState<{ space: string | null; project?: string; first?: string } | null>(null);
   // Each project's teammates sit under it; read again when the team sheet shuts, where one may have been added.
   const [mates, setMates] = useState<Mate[]>([]);
-  const { ask } = useSession();
+  const [picking, setPicking] = useState(false);
+  const { ask, agents } = useSession();
   useEffect(() => {
     if (team === null) ask({ verb: "team" }).then((done) => setMates(done.team ?? []), () => undefined);
   }, [ask, team]);
@@ -247,19 +237,6 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
     <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: c.list }}>
       {demo ? <Banner tone="note" words={t.demoBanner} /> : offline ? <Banner words={t.offline} /> : engine ? null : <Banner words={t.engineRestarting} />}
       <View style={{ flex: 1, flexDirection: "row" }}>
-      {rail.length > 1 ? (
-        <ScrollView accessibilityRole="tablist" showsVerticalScrollIndicator={false} style={{ flexGrow: 0, width: RAIL, backgroundColor: c.bg, borderRightWidth: 1, borderRightColor: c.border }} contentContainerStyle={{ paddingVertical: space.md, gap: space.sm }}>
-          <RailButton label={t.allThreads} on={shown === null} waiting={false} onPress={() => setPicked(null)}>
-            <MessagesSquare size={20} color={shown === null ? c.text : c.text3} />
-          </RailButton>
-          <View style={{ alignSelf: "center", width: 28, height: 1, backgroundColor: c.border, marginVertical: space.sm }} />
-          {rail.map((one) => (
-            <RailButton key={one.name} label={t.showProject(one.name || t.noProject)} on={shown === one.name} waiting={one.waiting} tile onPress={() => setPicked(one.name)}>
-              <ProjectTile project={one.project} size={44} round={shown === one.name ? 14 : 22} />
-            </RailButton>
-          ))}
-        </ScrollView>
-      ) : null}
       <SectionList
         style={{ flex: 1 }}
         sections={sections}
@@ -270,9 +247,13 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
         ListHeaderComponent={
           <View>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: space.xl, paddingBottom: space.md }}>
-            <Text accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1, color: c.text, fontSize: type.headline, fontWeight: "600" }}>
-              {shown === null ? t.threads : shown || t.noProject}
-            </Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={t.pickProject} disabled={rail.length < 2} hitSlop={6} onPress={() => (tap(), setPicking(true))} style={({ pressed }) => ({ flexShrink: 1, flexDirection: "row", alignItems: "center", gap: space.md, opacity: pressed ? 0.6 : 1 })}>
+              {shown !== null ? <ProjectTile project={projects.find((one) => one.name === shown) ?? { name: shown }} size={26} /> : null}
+              <Text accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1, color: c.text, fontSize: type.headline, fontWeight: "600" }}>
+                {shown === null ? t.threads : shown || t.noProject}
+              </Text>
+              {rail.length > 1 ? <ChevronDown size={18} color={c.text3} /> : null}
+            </Pressable>
             <View style={{ flex: 1 }} />
             <Pressable accessibilityRole="button" accessibilityLabel={t.team} hitSlop={8} onPress={() => setTeam({ space: shown, project: projects.find((one) => one.name === shown)?.id })} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.sm, height: 34, paddingHorizontal: space.lg, borderRadius: 17, borderWidth: 1, borderColor: c.border, backgroundColor: pressed ? c.raised : c.surface })}>
               <Users size={15} color={c.text2} />
@@ -317,17 +298,20 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
               </Pressable>
             ) : null}
             </View>
-            {!shut.has(section.key) && mates.some((one) => one.space === (projects.find((p) => p.id === section.id)?.name ?? "")) ? (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.md, paddingLeft: space.sm, paddingBottom: space.md }}>
-                {mates.filter((one) => one.space === (projects.find((p) => p.id === section.id)?.name ?? "")).map((one) => (
-                  <Pressable key={one.id} accessibilityRole="button" accessibilityLabel={one.name} onPress={() => (tap(), setTeam({ space: one.space, project: section.id, first: one.id }))} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.sm, height: 40, paddingLeft: 4, paddingRight: space.lg, borderRadius: 20, borderWidth: 1, borderColor: one.state === "needsYou" ? c.warning : c.border, backgroundColor: pressed ? c.raised : c.surface })}>
-                    <Face face={one.face} hue={one.hue} size={32} state={one.state} />
-                    <Text numberOfLines={1} style={{ maxWidth: 110, color: c.text2, fontSize: type.small, fontWeight: "600" }}>{one.name}</Text>
-                    {one.state === "working" ? <ActivityIndicator size="small" color={c.warning} /> : one.state === "newReply" || one.state === "needsYou" ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: one.state === "needsYou" ? c.warning : c.accent }} /> : null}
-                  </Pressable>
-                ))}
-              </ScrollView>
-            ) : null}
+            {shut.has(section.key)
+              ? null
+              : mates
+                  .filter((one, at) => one.project === section.id && mates.findIndex((other) => other.id === one.id) === at)
+                  .map((one) => (
+                    <Pressable key={one.id} accessibilityRole="button" onPress={() => (tap(), setTeam({ space: one.space, project: section.id, first: one.id }))} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: TOUCH, paddingHorizontal: space.sm, borderRadius: radius.lg, backgroundColor: pressed ? c.raised : "transparent" })}>
+                      <Face face={one.face} hue={one.hue} size={30} state={one.state} />
+                      <Text numberOfLines={1} style={{ flexShrink: 1, color: c.text, fontSize: type.small, fontWeight: "600" }}>{one.name}</Text>
+                      <View style={{ flex: 1 }} />
+                      {one.state === "working" ? <ActivityIndicator size="small" color={c.warning} /> : one.state === "newReply" || one.state === "needsYou" || one.state === "error" ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: one.state === "needsYou" ? c.warning : one.state === "error" ? c.danger : c.accent }} /> : null}
+                      <AgentMark id={one.agent} size={13} />
+                      <Text numberOfLines={1} style={{ maxWidth: 130, color: c.text3, fontSize: type.tiny }}>{one.model ?? agents.find((agent) => agent.id === one.agent)?.name ?? one.agent}</Text>
+                    </Pressable>
+                  ))}
             </View>
           ) : (
             <Text style={{ color: c.warning, fontSize: type.small, fontWeight: "600", paddingTop: space.xl + 2, paddingBottom: space.md, paddingHorizontal: space.sm }}>{section.title}</Text>
@@ -337,6 +321,16 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
       />
       </View>
       {said !== null ? <SearchSheet first={said} onOpen={(thread) => (setSaid(null), props.onOpen(thread))} onClose={() => setSaid(null)} /> : null}
+      {picking ? (
+        <Sheet onClose={() => setPicking(false)} title={t.pickProject}>
+          <SheetGroup>
+            <SheetRow first icon={<MessagesSquare size={18} color={c.text2} />} label={t.allThreads} end={shown === null ? <Check size={16} color={c.accent} /> : undefined} onPress={() => (setPicked(null), setPicking(false))} />
+            {rail.map((one) => (
+              <SheetRow key={one.name} icon={<ProjectTile project={one.project} size={22} />} label={one.name || t.noProject} detail={one.waiting ? t.needsYou : undefined} end={shown === one.name ? <Check size={16} color={c.accent} /> : undefined} onPress={() => (setPicked(one.name), setPicking(false))} />
+            ))}
+          </SheetGroup>
+        </Sheet>
+      ) : null}
       {heldThread ? <ThreadActions thread={heldThread} onClose={() => setHeld(null)} /> : null}
       {team ? <TeamSheet space={team.space} project={team.project} first={team.first} onClose={() => setTeam(null)} /> : null}
       <TabBar at="threads" waiting={(threads ?? []).filter((one) => one.waiting).length} canNew={projects.length > 0} onTab={props.onTab} onNew={() => props.onNew(projects.find((one) => one.name === shown)?.id)} />

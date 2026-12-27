@@ -10,7 +10,7 @@ import { useSession } from "../session";
 import { radius, setLook, space, TOUCH, type, useLook, useTheme, type Look } from "../theme";
 import { AgentMark, ProjectTile } from "../ui/Marks";
 import { Banner } from "../ui/parts";
-import { TabBar, type Tab } from "../ui/TabBar";
+import { TAB_BAR_SPACE, TabBar, type Tab } from "../ui/TabBar";
 import { words as t } from "../words";
 
 function Group(props: { title: string; note?: string; children: ReactNode }) {
@@ -62,7 +62,7 @@ export function SettingsScreen(props: { computer: Computer | null; onTab: (tab: 
   return (
     <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: c.list }}>
       {demo ? <Banner tone="note" words={t.demoBanner} /> : offline ? <Banner words={t.offline} /> : engine ? null : <Banner words={t.engineRestarting} />}
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: space.xl, gap: space.xxl, paddingBottom: space.xxl * 2 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: space.xl, gap: space.xxl, paddingBottom: TAB_BAR_SPACE }}>
         <Text accessibilityRole="header" style={{ color: c.text, fontSize: type.headline, fontWeight: "600" }}>
           {t.settings}
         </Text>

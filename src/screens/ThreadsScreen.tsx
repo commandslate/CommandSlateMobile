@@ -6,7 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { canAlert } from "../alerts";
 import { span } from "../ui/ChatParts";
 import { AgentMark, ProjectTile } from "../ui/Marks";
-import { TabBar, type Tab } from "../ui/TabBar";
+import { TAB_BAR_SPACE, TabBar, type Tab } from "../ui/TabBar";
 import { useSession } from "../session";
 import { mono, radius, space, TOUCH, type, useTheme } from "../theme";
 import { Banner, Mark, Skeleton } from "../ui/parts";
@@ -235,7 +235,7 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
         sections={sections}
         keyExtractor={(thread, index) => `${index}:${thread.id}`}
         stickySectionHeadersEnabled={false}
-        contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: space.xxl * 2 }}
+        contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: TAB_BAR_SPACE }}
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
           <View>

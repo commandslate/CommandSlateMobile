@@ -2,7 +2,7 @@
 // A new one, or one being changed.
 import { Dices, Trash2 } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
 
 import { NotDone } from "../client";
 import { BODIES, CHEEKS, EYES, HUES, TONES, TOPS } from "../face";
@@ -30,6 +30,9 @@ export function MateForm(props: { mate?: Mate; project?: string; onDone: (team: 
   const [style, setStyle] = useState("");
   // As the record had them, so only words the operator changed are sent.
   const [had, setHad] = useState({ mayDo: "", style: "" });
+  // Null until the operator flips it: a role's own rule stands otherwise.
+  const [auto, setAuto] = useState<boolean | null>(null);
+  const [wasAuto, setWasAuto] = useState(false);
   const [hue, setHue] = useState(props.mate?.hue ?? Math.floor(Math.random() * HUES.length));
   const [face, setFace] = useState<Record<string, string | number>>(props.mate?.face ?? { body: any(BODIES), tone: any(TONES), eyes: any(EYES), top: any(TOPS), cheeks: any(CHEEKS) });
   const [agent, setAgent] = useState(props.mate?.agent ?? agents[0]?.id ?? "claude");
@@ -48,6 +51,7 @@ export function MateForm(props: { mate?: Mate; project?: string; onDone: (team: 
         setMayDo(was.mayDo ?? "");
         setStyle(was.style ?? "");
         setHad({ mayDo: was.mayDo ?? "", style: was.style ?? "" });
+        setWasAuto(was.threadStart === "auto");
         setAgent(was.agent);
       },
       () => setRoles([]),
@@ -65,7 +69,7 @@ export function MateForm(props: { mate?: Mate; project?: string; onDone: (team: 
     }
     setBusy(false);
   };
-  const save = () => void run({ verb: "mateSave", ...(props.mate ? { mate: props.mate.id } : { project: props.project ?? "" }), name: name.trim(), ...(role ? { role } : { job: job.trim() }), ...(mayDo.trim() !== had.mayDo.trim() ? { mayDo: mayDo.trim() } : {}), ...(style.trim() !== had.style.trim() ? { style: style.trim() } : {}), hue, agent, face });
+  const save = () => void run({ verb: "mateSave", ...(props.mate ? { mate: props.mate.id } : { project: props.project ?? "" }), name: name.trim(), ...(role ? { role } : { job: job.trim() }), ...(mayDo.trim() !== had.mayDo.trim() ? { mayDo: mayDo.trim() } : {}), ...(style.trim() !== had.style.trim() ? { style: style.trim() } : {}), ...(auto !== null && auto !== wasAuto ? { threadStart: auto ? ("auto" as const) : ("propose" as const) } : {}), hue, agent, face });
   const off = busy || !name.trim() || (!role && !job.trim());
   const head = (words: string) => <Text style={{ color: c.textOff, fontSize: type.tiny, fontWeight: "700", letterSpacing: 0.6, textTransform: "uppercase" }}>{words}</Text>;
   const chip = (key: string, label: string, on: boolean, onPress: () => void, lead?: React.ReactNode) => (
@@ -102,6 +106,14 @@ export function MateForm(props: { mate?: Mate; project?: string; onDone: (team: 
         ) : (
           <TextInput multiline value={job} onChangeText={setJob} maxLength={4000} placeholder={t.mateJobHint} placeholderTextColor={c.textOff} selectionColor={c.accent} style={{ ...box, minHeight: 96, paddingVertical: space.md, lineHeight: 22, textAlignVertical: "top" }} />
         )}
+      </View>
+
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space.lg }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={{ color: c.text, fontSize: type.base, fontWeight: "600" }}>{t.mateAutoStart}</Text>
+          <Text style={{ color: c.text3, fontSize: type.tiny, lineHeight: 17 }}>{t.mateAutoStartNote}</Text>
+        </View>
+        <Switch accessibilityLabel={t.mateAutoStart} value={auto ?? wasAuto} onValueChange={setAuto} />
       </View>
 
       <View style={{ gap: space.md }}>

@@ -246,7 +246,8 @@ export function demoLink(): Link {
         if (asked.verb === "mateMemorySave" && asked.text !== undefined) demoMemory.text = asked.text;
         return { memory: { text: demoMemory.text, canUndo: false } };
       }
-      if (asked.verb === "mateHome" || asked.verb === "mateAuto" || asked.verb === "mateRefused") {
+      if (asked.verb === "mateAccess") return { mate: { working: false, messages: [], access: asked.access } };
+      if (asked.verb === "mateHome" || asked.verb === "mateAuto" || asked.verb === "mateRefused" || asked.verb === "mateAutoSave" || asked.verb === "mateAutoRemove") {
         if (asked.verb === "mateAuto" && asked.paused !== undefined) demoMemory.paused = asked.paused;
         return { home: { automations: [{ id: "a1", name: "Morning review", prompt: "Review yesterday's merged pull requests.", when: { every: "weekdays", at: "09:00" }, paused: demoMemory.paused, nextMs: Date.now() + 5_400_000 }, { id: "a2", name: "Watch failing checks", prompt: "Look at the failure and say what broke.", when: { on: "check.failed" }, paused: false }], runs: [{ id: "r1", name: "Morning review", trigger: "schedule", startedMs: Date.now() - 86_400_000, endedMs: Date.now() - 86_000_000, status: "done", result: "Three merged. One needs a follow-up test." }], refused: [], threads: [{ thread: "t-rate", title: "Rate limit the public API", status: "other" }] } };
       }

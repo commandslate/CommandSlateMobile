@@ -1,7 +1,7 @@
 // A teammate's Home: what waits on you, what runs, what is planned and what
 // is done, then its memory. Automations are paused, resumed and run from
 // here; writing one stays on the computer.
-import { Pause, Play, Zap } from "lucide-react-native";
+import { Pause, Pencil, Play, Plus, Zap } from "lucide-react-native";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 
@@ -12,6 +12,7 @@ import { tap } from "../touch";
 import type { Act, Mate, MateChat, MateHomeData, When } from "../wire";
 import { words as t } from "../words";
 import { Button } from "./parts";
+import { AutomationForm } from "./AutomationForm";
 
 const MINUTE = 60_000;
 const ago = (ms: number, now: number) => t.homeAgo(Math.max(0, Math.round((now - ms) / MINUTE)));
@@ -31,7 +32,7 @@ function whenWords(when: When): string {
   return when.every ?? "";
 }
 
-function Lane(props: { title: string; count: number; empty: string; children: ReactNode }) {
+function Lane(props: { title: string; count: number; empty: string; /** Draws its children with none counted, under the empty line. */ always?: boolean; children: ReactNode }) {
   const { c } = useTheme();
   return (
     <View style={{ gap: space.md }}>
@@ -39,7 +40,8 @@ function Lane(props: { title: string; count: number; empty: string; children: Re
         {props.title.toUpperCase()}
         {props.count > 0 ? `  ${props.count}` : ""}
       </Text>
-      {props.count === 0 ? <Text style={{ color: c.textOff, fontSize: type.small }}>{props.empty}</Text> : props.children}
+      {props.count === 0 ? <Text style={{ color: c.textOff, fontSize: type.small }}>{props.empty}</Text> : null}
+      {props.count > 0 || props.always ? props.children : null}
     </View>
   );
 }
@@ -85,6 +87,8 @@ export function MateHome(props: { mate: Mate; chat: MateChat | null; onChat: () 
   const [draft, setDraft] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The automation whose form is open: its id, or "new".
+  const [editing, setEditing] = useState<string | null>(null);
   const mate = props.mate.id;
 
   const put = useCallback(
@@ -132,9 +136,10 @@ export function MateHome(props: { mate: Mate; chat: MateChat | null; onChat: () 
         {home.refused.map((one) => (
           <Item key={one.id} tone="warn" title={t.homeRefused(one.source)} detail={one.text} when={ago(one.atMs, now)}>
             <View style={{ flexDirection: "row", gap: space.md }}>
+              <Button label={t.homeAllow} disabled={busy} onPress={() => void put({ verb: "mateRefused", mate, refused: one.id, allow: true })} />
               <Button kind="plain" label={t.homeDismiss} disabled={busy} onPress={() => void put({ verb: "mateRefused", mate, refused: one.id })} />
             </View>
-            <Text style={{ color: c.text3, fontSize: type.tiny }}>{t.homeAllowOnComputer}</Text>
+            <Text style={{ color: c.text3, fontSize: type.tiny }}>{t.homeAllowNote}</Text>
           </Item>
         ))}
         {blocked.map((one) => <Item key={one.thread} tone="warn" title={one.title} detail={one.note || t.homeBlocked} onPress={open(one.thread)} />)}
@@ -143,16 +148,25 @@ export function MateHome(props: { mate: Mate; chat: MateChat | null; onChat: () 
         {going.map((one) => <Item key={one.thread} tone="work" title={one.title} detail={t.homeThreadWorking} onPress={open(one.thread)} />)}
         {running.map((one) => <Item key={one.id} tone="work" title={one.name} detail={t.homeRunningSince(ago(one.startedMs, now))} onPress={props.onChat} />)}
       </Lane>
-      <Lane title={t.homePlanned} count={planned.length} empty={t.homeNothingPlanned}>
-        {planned.map((one) => (
+      <Lane title={t.homePlanned} count={planned.length} always empty={t.homeNothingPlanned}>
+        {planned.map((one) => editing === one.id ? (
+          <AutomationForm key={one.id} automation={one} busy={busy} onCancel={() => setEditing(null)} onSave={(asked) => void put({ verb: "mateAutoSave", mate, ...asked }).then((ok) => ok && setEditing(null))} onRemove={() => void put({ verb: "mateAutoRemove", mate, automation: one.id }).then((ok) => ok && setEditing(null))} />
+        ) : (
           <Item key={one.id} title={one.name} detail={whenWords(one.when)} when={one.paused ? undefined : one.nextMs !== undefined ? until(one.nextMs, now) : one.when.on ? t.homeOnEvent : undefined} tag={one.paused ? t.homePaused : undefined}>
             <View style={{ flexDirection: "row", gap: space.md }}>
               <Chip disabled={busy} label={one.paused ? t.homeResume : t.homePause} icon={one.paused ? <Play size={13} color={c.text2} /> : <Pause size={13} color={c.text2} />} onPress={() => void put({ verb: "mateAuto", mate, automation: one.id, paused: !one.paused })} />
               <Chip disabled={busy} label={t.homeRunNow} icon={<Zap size={13} color={c.text2} />} onPress={() => void put({ verb: "mateAuto", mate, automation: one.id, run: true })} />
+              <Chip disabled={busy} label={t.autoEdit} icon={<Pencil size={13} color={c.text2} />} onPress={() => setEditing(one.id)} />
             </View>
           </Item>
         ))}
-        <Text style={{ color: c.text3, fontSize: type.tiny, lineHeight: 17 }}>{t.homeAutomationsNote}</Text>
+        {editing === "new" ? (
+          <AutomationForm busy={busy} onCancel={() => setEditing(null)} onSave={(asked) => void put({ verb: "mateAutoSave", mate, ...asked }).then((ok) => ok && setEditing(null))} />
+        ) : (
+          <View style={{ flexDirection: "row" }}>
+            <Chip label={t.autoAdd} icon={<Plus size={13} color={c.text2} />} onPress={() => setEditing("new")} />
+          </View>
+        )}
       </Lane>
       <Lane title={t.homeClosed} count={idle.length + ended.length} empty={t.homeNothingClosed}>
         {ended.slice(0, 12).map((one) => <Item key={one.id} tone={one.status === "failed" ? "bad" : undefined} title={one.name} detail={one.status === "failed" ? t.homeFailed(one.result ?? "") : one.result || t.homeNoResult} when={ago(one.endedMs ?? one.startedMs, now)} tag={one.late ? t.homeLate : undefined} />)}

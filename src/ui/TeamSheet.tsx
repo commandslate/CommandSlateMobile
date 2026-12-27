@@ -210,8 +210,8 @@ export function TeamSheet(props: { onClose: () => void; space?: string | null; p
             away={false}
             commands={commands}
             others={mate ? (threads ?? []).filter((one) => one.space === mate.space) : []}
-            tuning={mate && agents.some((one) => one.id === mate.agent) ? { agents, agent: mate.agent, model: mate.model || undefined, effort: mate.effort || undefined, pickAgent: false, noBoost: true } : undefined}
-            onTune={(pick) => void ask({ verb: "mateTune", mate: open, ...(pick.agent ? { agent: pick.agent } : {}), ...(pick.model ? { model: pick.model } : {}), ...(pick.effort ? { effort: pick.effort } : {}) }).then((done) => done.team && setTeam(done.team), (error) => setSaid(error instanceof NotDone && error.message ? t.notSent(error.message) : t.notSentUnknown))}
+            tuning={mate && agents.some((one) => one.id === mate.agent) ? { agents, agent: mate.agent, model: mate.model || undefined, effort: mate.effort || undefined, pickAgent: false, noBoost: true, access: chat?.access } : undefined}
+            onTune={(pick) => pick.access ? void ask({ verb: "mateAccess", mate: open, access: pick.access }).then((done) => setChat((was) => (was ? { ...was, access: done.mate?.access ?? was.access } : was)), (error) => setSaid(error instanceof NotDone && error.message ? t.notSent(error.message) : t.notSentUnknown)) : void ask({ verb: "mateTune", mate: open, ...(pick.agent ? { agent: pick.agent } : {}), ...(pick.model ? { model: pick.model } : {}), ...(pick.effort ? { effort: pick.effort } : {}) }).then((done) => done.team && setTeam(done.team), (error) => setSaid(error instanceof NotDone && error.message ? t.notSent(error.message) : t.notSentUnknown))}
             onPhoto={(data) => ask({ verb: "photo", data }).then((done) => done.photo ?? null, () => null)}
             onSend={(reply) => say(reply.text, reply.photos, reply.refs)}
             onStop={() => void act("mateStop")}

@@ -5,7 +5,8 @@ things that wait on you. Read a chat, reply, stop a turn, answer a question,
 allow or deny a tool use.
 
 A React Native app (Expo). It talks straight to CommandSlate on your own
-computer over your own Tailscale network. No relay, no account, no analytics.
+computer, over your own Tailscale network or your own local network. No relay,
+no account, no analytics.
 
 ## How it connects
 
@@ -28,12 +29,30 @@ phone's browser. Nothing on the desktop changes for it.
 The server checks an `Origin` that names the computer, as a browser would send.
 The app sends that header itself (`src/client.ts`).
 
+### On the local network, with no Tailscale
+
+The desktop's second switch, **On your local network**, listens on the
+computer's private address with a certificate the computer signed itself. No
+authority vouches for an address like `192.168.1.20`, so the pairing link
+carries the certificate's SHA-256, the pin:
+
+    https://192.168.1.20:<port>/#pair=<code>&pin=<sha256>
+
+`modules/pinned-http` (Swift and Kotlin) talks only to a server that shows
+exactly that certificate, and asks no authority. Someone else on the network
+can neither read what is said nor stand in the middle. Here the phone's key is
+kept beside the pin in the keychain, since no cookie store would send it to a
+server the system does not trust.
+
+A link is refused unless it is one of two shapes: an https name with a code,
+or a private address with a port, a code and a pin (`readPairLink`).
+
+If the computer's address changes, pair again.
+
 ### What it cannot do yet
 
 The limits are the desktop server's, so lifting one is a change there first:
 
-- **Tailscale only.** The server answers only on its tailnet address, over
-  Tailscale Serve's HTTPS. A plain local-network mode does not exist yet.
 - **No new threads.** A phone can reply in a thread, not start one.
 - **No "always allow"**, attachments, slash commands, terminals, files or git.
 
@@ -49,8 +68,9 @@ npm run ios        # needs a Mac
 "Look around with sample threads" on the first screen runs the whole app on
 made-up threads held in memory (`src/demo.ts`). It reaches nothing.
 
-The camera and the keychain are native, so a real pairing needs a development
-build on a phone, not the browser.
+The camera, the keychain and certificate pinning are native, so a real pairing
+needs a development build on a phone (`npx expo run:android`, or
+`npx expo run:ios` on a Mac), not the browser and not Expo Go.
 
 ## Map
 
@@ -65,7 +85,9 @@ build on a phone, not the browser.
 - `src/chatSync.ts`: folding the chat's updates into the chat held.
 - `src/session.tsx`: what the paired screens share.
 - `src/link.ts`, `src/demo.ts`: the computer, or the samples, behind one shape.
-- `src/saved.ts`: the paired computer's address.
+- `src/saved.ts`: the paired computer: its address and, on the local network,
+  its pin and this phone's key.
+- `modules/pinned-http/`: the native half of the local network's connection.
 - `src/screens/`: Connect, Pairing, Threads, Chat.
 - `src/ui/`: Markdown, Message, the approval and question cards, small parts.
 

@@ -5,12 +5,13 @@ import { useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import type { PairLink } from "./src/client";
+import type { Computer, PairLink } from "./src/client";
 import { demoLink } from "./src/demo";
 import { computerLink } from "./src/link";
 import { saveComputer, savedComputer } from "./src/saved";
 import { ChatScreen } from "./src/screens/ChatScreen";
 import { ConnectScreen } from "./src/screens/ConnectScreen";
+import { NewThreadScreen } from "./src/screens/NewThreadScreen";
 import { PairingScreen } from "./src/screens/PairingScreen";
 import { ThreadsScreen } from "./src/screens/ThreadsScreen";
 import { SessionProvider } from "./src/session";
@@ -22,19 +23,20 @@ type Stage =
   /** Not paired; [shut] when a pairing this phone had was ended. */
   | { at: "connect"; shut?: "revoked" | "unpaired" }
   | { at: "pairing"; link: PairLink }
-  | { at: "paired"; address: string }
+  | { at: "paired"; computer: Computer }
   | { at: "demo" };
 
-type Screens = { Threads: undefined; Chat: { thread: string } };
+type Screens = { Threads: undefined; Chat: { thread: string }; NewThread: { project?: string } };
 const Stack = createNativeStackNavigator<Screens>();
 
-function Paired(props: { address: string | null; onLeave: () => void; onShut: (why: "revoked" | "unpaired") => void }) {
-  const { address } = props;
-  const link = useMemo(() => (address ? computerLink(address) : demoLink()), [address]);
+function Paired(props: { computer: Computer | null; onLeave: () => void; onShut: (why: "revoked" | "unpaired") => void }) {
+  const { computer } = props;
+  const link = useMemo(() => (computer ? computerLink(computer) : demoLink()), [computer]);
   return (
     <SessionProvider link={link} onShut={props.onShut}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="Threads">{({ navigation }) => <ThreadsScreen onOpen={(thread) => navigation.navigate("Chat", { thread })} onLeave={props.onLeave} />}</Stack.Screen>
+        <Stack.Screen name="Threads">{({ navigation }) => <ThreadsScreen onOpen={(thread) => navigation.navigate("Chat", { thread })} onNew={(project) => navigation.navigate("NewThread", { project })} onLeave={props.onLeave} />}</Stack.Screen>
+        <Stack.Screen name="NewThread">{({ navigation, route }) => <NewThreadScreen project={route.params.project} onBack={() => navigation.goBack()} onStarted={(thread) => navigation.replace("Chat", { thread })} />}</Stack.Screen>
         <Stack.Screen name="Chat">{({ navigation, route }) => <ChatScreen thread={route.params.thread} onBack={() => navigation.goBack()} />}</Stack.Screen>
       </Stack.Navigator>
     </SessionProvider>
@@ -45,7 +47,7 @@ export default function App() {
   const { dark, c } = useTheme();
   const [stage, setStage] = useState<Stage>({ at: "starting" });
   useEffect(() => {
-    void savedComputer().then((address) => setStage(address ? { at: "paired", address } : { at: "connect" }));
+    void savedComputer().then((computer) => setStage(computer ? { at: "paired", computer } : { at: "connect" }));
   }, []);
 
   const forget = (shut?: "revoked" | "unpaired") => {
@@ -66,14 +68,14 @@ export default function App() {
           <PairingScreen
             link={stage.link}
             onCancel={() => setStage({ at: "connect" })}
-            onPaired={() => {
-              void saveComputer(stage.link.address);
-              setStage({ at: "paired", address: stage.link.address });
+            onPaired={(computer) => {
+              void saveComputer(computer);
+              setStage({ at: "paired", computer });
             }}
           />
         ) : (
           <NavigationContainer theme={navigation}>
-            <Paired key={stage.at === "paired" ? stage.address : "demo"} address={stage.at === "paired" ? stage.address : null} onLeave={() => forget()} onShut={forget} />
+            <Paired key={stage.at === "paired" ? stage.computer.address : "demo"} computer={stage.at === "paired" ? stage.computer : null} onLeave={() => forget()} onShut={forget} />
           </NavigationContainer>
         )}
       </View>

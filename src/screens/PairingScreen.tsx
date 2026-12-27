@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { NotDone, post, type PairLink } from "../client";
+import { NotDone, post, type Computer, type PairLink } from "../client";
 import { mono, radius, space, type, useTheme } from "../theme";
 import { Button } from "../ui/parts";
 import { PATHS } from "../wire";
@@ -22,28 +22,33 @@ function wordsOf(error: unknown): string {
 const begun = new Map<string, Promise<{ claim: string; digits: string }>>();
 
 /** One code's pairing: the digits to compare with the computer's, until the operator answers there. */
-export function PairingScreen(props: { link: PairLink; onPaired: () => void; onCancel: () => void }) {
+export function PairingScreen(props: { link: PairLink; onPaired: (computer: Computer) => void; onCancel: () => void }) {
   const { c } = useTheme();
-  const { address, code } = props.link;
+  const { address, code, pin } = props.link;
   const [digits, setDigits] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
 
   useEffect(() => {
     let over = false;
     const pair = async () => {
-      const asking = begun.get(code) ?? post<{ claim: string; digits: string }>(address, PATHS.begin, { code });
+      const computer: Computer = { address, ...(pin ? { pin } : {}) };
+      const asking = begun.get(code) ?? post<{ claim: string; digits: string }>(computer, PATHS.begin, { code });
       begun.set(code, asking);
       const { claim, digits } = await asking;
       if (over) return;
       setDigits(digits);
       while (!over) {
-        const said = await post<{ state: "waiting" | "paired" }>(address, PATHS.wait, { claim }).catch((error: unknown) => {
+        const said = await post<{ state: "waiting" | "paired" }>(computer, PATHS.wait, { claim }).catch((error: unknown) => {
           // A dropped connection is waited out: the claim still stands.
           if (error instanceof NotDone && error.refused === "offline") return null;
           throw error;
         });
         if (over) return;
-        if (said?.state === "paired") return props.onPaired();
+        // On the local network the key comes back with the yes; without it there is no pairing to keep.
+        if (said?.state === "paired") {
+          if (pin && !said.key) throw new NotDone("failed");
+          return props.onPaired({ ...computer, ...(pin && said.key ? { key: said.key } : {}) });
+        }
         await wait(POLL_MS);
       }
     };
@@ -52,7 +57,7 @@ export function PairingScreen(props: { link: PairLink; onPaired: () => void; onC
       over = true;
     };
     // The parent makes a new handler each render; one pairing is one run.
-  }, [address, code]);
+  }, [address, code, pin]);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.list }}>

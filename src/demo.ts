@@ -1,13 +1,20 @@
 // Sample threads, for looking around with no computer paired. It answers
 // the same asks the real link does, from memory, and reaches nothing.
 import type { Link } from "./link";
-import type { Act, Chat, ChatMessage, News, PhoneThread } from "./wire";
+import type { Act, Chat, ChatMessage, News, PhoneProject, PhoneThread } from "./wire";
 
 const MIN = 60_000;
 const ago = (minutes: number) => new Date(Date.now() - minutes * MIN).toISOString();
 
 let seq = 0;
 const say = (kind: ChatMessage["kind"], text: string, more: Partial<ChatMessage> = {}): ChatMessage => ({ id: `m${++seq}`, seq, kind, text, at: Date.now() - (100 - seq) * MIN, ...more });
+
+const PROJECTS: PhoneProject[] = [
+  { id: "p1", name: "storefront" },
+  { id: "p2", name: "billing-api" },
+  { id: "p3", name: "design-system" },
+  { id: "p0", name: "" },
+];
 
 function sample(): { threads: PhoneThread[]; chats: Map<string, Chat> } {
   const threads: PhoneThread[] = [
@@ -83,6 +90,7 @@ export function demoLink(): Link {
   const listeners = new Set<{ thread: string | null; tell: (news: News) => void }>();
   const publish = (thread?: string) => {
     for (const one of listeners) {
+      one.tell({ event: "projects", data: PROJECTS });
       one.tell({ event: "threads", data: threads.map((t) => ({ ...t })) });
       const chat = one.thread && (!thread || thread === one.thread) ? chats.get(one.thread) : undefined;
       if (chat) one.tell({ event: "chat", data: { type: "threadChat", ...chat } });
@@ -107,6 +115,7 @@ export function demoLink(): Link {
       const start = setTimeout(() => {
         on.state("online");
         on.news({ event: "engine", data: { ready: true } });
+        on.news({ event: "projects", data: PROJECTS });
         on.news({ event: "threads", data: threads.map((t) => ({ ...t })) });
         const chat = thread ? chats.get(thread) : undefined;
         if (chat) on.news({ event: "chat", data: { type: "threadChat", ...chat } });
@@ -118,6 +127,15 @@ export function demoLink(): Link {
       };
     },
     async act(asked: Act) {
+      if (asked.verb === "start") {
+        const id = `n${++seq}`;
+        const space = PROJECTS.find((one) => one.id === asked.project)?.name ?? "";
+        threads.unshift({ id, title: asked.text.split("\n", 1)[0]!.slice(0, 80), space, working: true, at: new Date().toISOString() });
+        chats.set(id, { threadId: id, working: true, more: false, messages: [say("user", asked.text)] });
+        settle(id, "These are sample threads, so nothing ran. On a paired computer an agent would start on this now.");
+        publish();
+        return { thread: id };
+      }
       const chat = chats.get(asked.thread);
       if (!chat) return {};
       const at = new Date().toISOString();

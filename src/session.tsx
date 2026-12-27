@@ -6,11 +6,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { applyUpdate, prependPage } from "./chatSync";
 import { NotDone } from "./client";
 import type { Link } from "./link";
-import type { Act, Chat, PhoneThread } from "./wire";
+import type { Act, Chat, PhoneProject, PhoneThread } from "./wire";
 
 export type Session = {
   demo: boolean;
   threads: PhoneThread[] | null;
+  /** Where a thread can be started; none from a computer that does not take one from a phone. */
+  projects: PhoneProject[];
   /** The open thread's chat; null until it is read. */
   chat: Chat | null;
   /** The open thread is not one this phone can open. */
@@ -22,6 +24,8 @@ export type Session = {
   look: (thread: string | null) => void;
   /** Asks the computer; throws a `NotDone` when it said no. */
   ask: (asked: Act) => Promise<void>;
+  /** Starts a thread in [project] with [text]; its id. Throws a `NotDone` when the computer said no. */
+  start: (project: string, text: string) => Promise<string>;
 };
 
 const Context = createContext<Session | null>(null);
@@ -36,6 +40,7 @@ export function SessionProvider(props: { link: Link; onShut: (why: "revoked" | "
   const { link } = props;
   const [thread, setThread] = useState<string | null>(null);
   const [threads, setThreads] = useState<PhoneThread[] | null>(null);
+  const [projects, setProjects] = useState<PhoneProject[]>([]);
   const [chat, setChat] = useState<Chat | null>(null);
   const [gone, setGone] = useState(false);
   const [offline, setOffline] = useState(false);
@@ -64,8 +69,10 @@ export function SessionProvider(props: { link: Link; onShut: (why: "revoked" | "
           if (news.event === "revoked") shut.current("revoked");
           else if (news.event === "engine") setEngine(news.data.ready);
           else if (news.event === "threads") setThreads(news.data);
+          else if (news.event === "projects") setProjects(news.data);
           else if (news.event === "gone") setGone(true);
-          else {
+          // An event a newer computer sends and this app does not know is passed over.
+          else if (news.event === "chat") {
             const next = applyUpdate(held.current, news.data);
             // It does not follow from what is held, so the stream starts over with a whole one.
             if (next) hold(next);
@@ -89,6 +96,20 @@ export function SessionProvider(props: { link: Link; onShut: (why: "revoked" | "
     [link],
   );
 
-  const session = useMemo<Session>(() => ({ demo: link.demo, threads, chat, gone, offline, engine, look, ask }), [link, threads, chat, gone, offline, engine, look, ask]);
+  const start = useCallback(
+    async (project: string, text: string) => {
+      try {
+        const { thread } = await link.act({ verb: "start", project, text });
+        if (!thread) throw new NotDone("failed");
+        return thread;
+      } catch (error) {
+        if (error instanceof NotDone && error.refused === "unpaired") shut.current("unpaired");
+        throw error;
+      }
+    },
+    [link],
+  );
+
+  const session = useMemo<Session>(() => ({ demo: link.demo, threads, projects, chat, gone, offline, engine, look, ask, start }), [link, threads, projects, chat, gone, offline, engine, look, ask, start]);
   return <Context.Provider value={session}>{props.children}</Context.Provider>;
 }

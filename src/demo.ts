@@ -205,6 +205,9 @@ export function demoLink(): Link {
         publish();
         return {};
       }
+      if (asked.verb === "files") return { folder: { cut: false, entries: asked.path ? [{ name: "charges.ts", dir: false, size: 2140 }, { name: "refunds.ts", dir: false, size: 980 }] : [{ name: "src", dir: true }, { name: "README.md", dir: false, size: 512 }, { name: "logo.png", dir: false, size: 48213 }] } };
+      if (asked.verb === "file") return { file: asked.path.endsWith(".png") ? { kind: "refused", why: "binary" } : { kind: "text", version: "v1", text: "import { sdk } from \"./sdk\";\n\nexport async function charge(amount: number) {\n  return sdk.charges.create({ amount });\n}\n" } };
+      if (asked.verb === "fileSave") return { saved: { ok: true, version: "v" + Date.now() } };
       if (asked.verb === "git") return { git: asked.thread === "t4" ? [] : [{ id: "r1", name: "billing-api", branch: "chore/payments-sdk-9", upstream: true, ahead: 3, behind: 1, changed: 4, added: 230, removed: 187, conflicts: 0 }, { id: "r2", name: "storefront-web", branch: "chore/payments-sdk-9", upstream: false, ahead: 0, behind: 0, changed: 0, added: 0, removed: 0, conflicts: 0 }] };
       if (asked.verb === "gitDo") return { gitDone: { ok: asked.op !== "pull", message: asked.op === "pull" ? "fatal: Not possible to fast-forward, aborting." : asked.op === "commit" ? "[chore/payments-sdk-9 4f1c2aa] " + asked.message : "Everything up-to-date" } };
       if (asked.verb === "runs") return { runs: asked.thread === "t3" ? [{ id: "run1", title: "billing-api:dev", at: "localhost:5173", byAgent: true }] : [] };

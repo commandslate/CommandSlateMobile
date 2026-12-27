@@ -16,6 +16,7 @@ import { Markdown } from "./Markdown";
 import { Message, ToolStep } from "./Message";
 import { Button, Mark } from "./parts";
 import { Sheet } from "./Sheet";
+import { Zoom } from "./Zoom";
 
 type Around = { subAgents: SubAgent[]; workflowRuns: WorkflowRun[]; fetchShown: (message: string) => Promise<Shown | null> };
 const AroundContext = createContext<Around>({ subAgents: [], workflowRuns: [], fetchShown: async () => null });
@@ -305,9 +306,9 @@ function ShownSheet(props: { id: string; title: string; onClose: () => void }) {
           file.kind === "page" ? (
             <Page file={file} />
           ) : file.kind === "image" ? (
-            <ScrollView maximumZoomScale={5} minimumZoomScale={1} centerContent contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}>
-              <Image accessibilityLabel={props.title} resizeMode="contain" source={{ uri: `data:${file.mime};base64,${file.data}` }} style={{ width: "100%", aspectRatio: 0.7 }} />
-            </ScrollView>
+            <Zoom>
+              <Image accessibilityLabel={props.title} resizeMode="contain" source={{ uri: `data:${file.mime};base64,${file.data}` }} style={{ width: "100%", height: "100%" }} />
+            </Zoom>
           ) : (
             <ScrollView contentContainerStyle={{ padding: space.xl }}>{file.mime === "text/markdown" ? <Markdown text={textOf(file.data)} /> : <Text selectable style={{ color: c.text, fontFamily: mono, fontSize: type.small, lineHeight: 20 }}>{textOf(file.data)}</Text>}</ScrollView>
           )

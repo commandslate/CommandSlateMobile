@@ -1,15 +1,16 @@
-import { Bell, BellOff, ChevronDown, ChevronRight, Folder, LogOut, MessageSquare, MessagesSquare, Plus, Search, SquarePen } from "lucide-react-native";
-import { useMemo, useState } from "react";
+import { Bell, BellOff, ChevronDown, ChevronRight, Folder, GitBranch, GitPullRequest, Moon, Timer, LogOut, MessageSquare, MessagesSquare, Plus, Search, SquarePen } from "lucide-react-native";
+import { useMemo, useState, type ReactNode } from "react";
 import { Alert, Platform, Pressable, ScrollView, SectionList, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { canAlert } from "../alerts";
-import { ProjectTile } from "../ui/Marks";
+import { span } from "../ui/ChatParts";
+import { AgentMark, ProjectTile } from "../ui/Marks";
 import { TabBar, type Tab } from "../ui/TabBar";
 import { useSession } from "../session";
-import { radius, space, TOUCH, type, useTheme } from "../theme";
+import { mono, radius, space, TOUCH, type, useTheme } from "../theme";
 import { Banner, Mark, Skeleton } from "../ui/parts";
-import type { PhoneThread } from "../wire";
+import type { PhoneThread, RowPart, Rows } from "../wire";
 import { words as t } from "../words";
 
 /** How long ago [iso] was, in the fewest letters. */
@@ -27,48 +28,130 @@ function stateOf(thread: PhoneThread): string | null {
   return thread.working ? t.working : null;
 }
 
-function Row(props: { thread: PhoneThread; now: number; first: boolean; last: boolean; inProject: boolean; onOpen: () => void }) {
+const PAD = { compact: 7, comfortable: 10, roomy: 14 } as const;
+const WAITS = new Set(["questions", "needsYou", "waiting", "conflicts"]);
+
+/** One part of a row, or null when the thread has nothing to say for it. */
+function Part(props: { part: RowPart; thread: PhoneThread; now: number }): ReactNode {
   const { c } = useTheme();
-  const { thread } = props;
-  const state = stateOf(thread);
-  // Under its project's own heading a thread does not name it again.
+  const { thread, part } = props;
+  const row = thread.row ?? {};
+  const quiet = { color: c.text3, fontSize: type.small } as const;
+  switch (part) {
+    case "title":
+      return (
+        <Text numberOfLines={1} style={{ flexShrink: 1, color: c.text, fontSize: type.base, fontWeight: "500" }}>
+          {thread.title || t.untitled}
+        </Text>
+      );
+    case "provider":
+      return row.provider ? <AgentMark id={row.provider} size={14} /> : null;
+    case "agentState":
+      return thread.working ? <Mark state="working" /> : row.asleep ? <Moon accessibilityLabel={t.rowAsleep} size={13} color={c.textOff} /> : null;
+    case "ci":
+      return row.ci ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: row.ci === "failed" ? c.danger : row.ci === "passed" ? c.success : c.warning }} /> : null;
+    case "diff":
+      return row.diff ? (
+        <Text style={{ fontSize: type.tiny, fontFamily: mono, fontVariant: ["tabular-nums"] }}>
+          <Text style={{ color: c.success }}>+{row.diff.added}</Text>
+          <Text style={{ color: c.danger }}> -{row.diff.removed}</Text>
+        </Text>
+      ) : null;
+    case "state": {
+      const words = stateOf(thread) ?? (row.state ? t.rowState[row.state.kind] : "");
+      const waits = thread.waiting || (row.state && WAITS.has(row.state.kind));
+      return words ? (
+        <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: type.small, fontWeight: waits ? "600" : "400", color: waits ? c.warning : row.state?.kind === "ready" ? c.success : c.text2 }}>
+          {words}
+        </Text>
+      ) : null;
+    }
+    case "repo":
+      return row.repo ? (
+        <Text numberOfLines={1} style={{ ...quiet, flexShrink: 1 }}>
+          {row.moreRepos ? t.rowMoreRepos(row.repo, row.moreRepos) : row.repo}
+        </Text>
+      ) : null;
+    case "branch":
+      return row.branch ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 3, flexShrink: 4 }}>
+          <GitBranch size={12} color={c.textOff} />
+          <Text numberOfLines={1} style={{ flexShrink: 1, color: c.text3, fontSize: type.tiny, fontFamily: mono }}>
+            {row.branch}
+          </Text>
+        </View>
+      ) : null;
+    case "request":
+      return row.request ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+          <GitPullRequest size={12} color={row.request.merged ? c.accent : c.text3} />
+          <Text style={{ color: row.request.merged ? c.accent : c.text3, fontSize: type.tiny, fontVariant: ["tabular-nums"] }}>{row.request.label}</Text>
+        </View>
+      ) : null;
+    case "ticket":
+      return row.ticket ? (
+        <Text numberOfLines={1} style={{ maxWidth: 110, color: c.text2, fontSize: type.tiny, paddingHorizontal: 6, paddingVertical: 1, borderRadius: radius.sm, backgroundColor: c.raised, overflow: "hidden" }}>
+          {row.ticket}
+        </Text>
+      ) : null;
+    case "time":
+      return row.workedMs ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+          <Timer size={12} color={c.textOff} />
+          <Text style={{ color: c.text3, fontSize: type.tiny, fontVariant: ["tabular-nums"] }}>{span(row.workedMs)}</Text>
+        </View>
+      ) : null;
+    case "active":
+      return <Text style={{ color: c.textOff, fontSize: type.tiny, fontVariant: ["tabular-nums"] }}>{ago(thread.at, props.now)}</Text>;
+    case "model":
+      return row.model ? (
+        <Text numberOfLines={1} style={{ ...quiet, fontSize: type.tiny, flexShrink: 1 }}>
+          {row.model}
+        </Text>
+      ) : null;
+  }
+}
+
+/** A thread's row, laid out as the computer's Settings > Sidebar > Thread rows has it: its lines, its density and its background. */
+function Row(props: { thread: PhoneThread; rows: Rows; now: number; inProject: boolean; onOpen: () => void }) {
+  const { c } = useTheme();
+  const { thread, rows } = props;
+  const kind = thread.row?.state?.kind;
+  const edge = thread.waiting || (kind && WAITS.has(kind)) ? c.warning : kind === "ready" ? c.success : kind === "merged" ? c.accent : "transparent";
+  const tint = edge === c.warning ? c.warningSubtle : edge === c.success ? c.successSubtle : edge === c.accent ? c.accentSubtle : c.list;
+  const card = rows.fill === "card";
+  const fill = card ? c.surface : rows.fill === "soft" ? c.list : rows.fill === "tone" ? tint : "transparent";
+  const sides = (parts: RowPart[]) => parts.map((part) => <Part key={part} part={part} thread={thread} now={props.now} />);
+  // The phone's list has no column for it, so a thread outside its project's own list names the project last.
   const project = props.inProject ? "" : thread.space;
-  const about = [state, project].filter(Boolean);
   return (
     <Pressable
       accessibilityRole="button"
       onPress={props.onOpen}
       style={({ pressed }) => ({
-        flexDirection: "row",
-        alignItems: "center",
-        gap: space.lg,
-        minHeight: TOUCH + 16,
-        paddingVertical: space.lg,
-        paddingHorizontal: space.xl,
-        backgroundColor: pressed ? c.raised : c.surface,
-        borderColor: c.border,
-        borderWidth: 1,
-        borderTopWidth: props.first ? 1 : 0,
-        borderTopLeftRadius: props.first ? radius.xl : 0,
-        borderTopRightRadius: props.first ? radius.xl : 0,
-        borderBottomLeftRadius: props.last ? radius.xl : 0,
-        borderBottomRightRadius: props.last ? radius.xl : 0,
+        gap: rows.density === "compact" ? 2 : 4,
+        paddingVertical: PAD[rows.density],
+        paddingLeft: space.lg,
+        paddingRight: space.lg,
+        marginBottom: rows.fill === "none" ? 0 : rows.density === "compact" ? 3 : 5,
+        borderRadius: radius.lg,
+        borderLeftWidth: 3,
+        borderLeftColor: edge,
+        ...(card ? { borderTopWidth: 1, borderRightWidth: 1, borderBottomWidth: 1, borderTopColor: c.border, borderRightColor: c.border, borderBottomColor: c.border } : {}),
+        backgroundColor: pressed ? c.raised : fill,
       })}
     >
-      <Mark state={thread.waiting ? "waiting" : thread.working ? "working" : "idle"} />
-      <View style={{ flex: 1, gap: space.xs + 1 }}>
-        <Text numberOfLines={1} style={{ color: c.text, fontSize: type.base, fontWeight: "500" }}>
-          {thread.title || t.untitled}
+      {rows.lines.map((line, at) => (
+        <View key={at} style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: at === 0 ? 20 : 16 }}>
+          <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: space.md - 1, overflow: "hidden" }}>{sides(line.start)}</View>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space.md - 1 }}>{sides(line.end)}</View>
+        </View>
+      ))}
+      {project ? (
+        <Text numberOfLines={1} style={{ color: c.textOff, fontSize: type.tiny }}>
+          {project}
         </Text>
-        {about.length > 0 ? (
-          <Text numberOfLines={1} style={{ fontSize: type.small, color: c.text3 }}>
-            {state ? <Text style={{ color: thread.waiting ? c.warning : c.text2 }}>{state}</Text> : null}
-            {state && project ? "  ·  " : null}
-            {project}
-          </Text>
-        ) : null}
-      </View>
-      <Text style={{ color: c.textOff, fontSize: type.tiny, fontVariant: ["tabular-nums"] }}>{ago(thread.at, props.now)}</Text>
+      ) : null}
     </Pressable>
   );
 }
@@ -92,7 +175,7 @@ type Part = { key: string; title: string; project: boolean; id?: string; count: 
 /** Every open thread: those waiting on the operator first, then each project's, as the desktop's side rail has them. */
 export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: (project?: string) => void; onTab: (tab: Tab) => void }) {
   const { c } = useTheme();
-  const { threads, projects, offline, engine, demo, alerts, setAlerts } = useSession();
+  const { threads, projects, rows, offline, engine, demo, alerts, setAlerts } = useSession();
   const [alertsRefused, setAlertsRefused] = useState(false);
   const bell = () => void setAlerts(!alerts).then((done) => setAlertsRefused(!done));
   const [now] = useState(Date.now);
@@ -195,7 +278,7 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
             <Text style={{ color: c.warning, fontSize: type.small, fontWeight: "600", paddingTop: space.xl + 2, paddingBottom: space.md, paddingHorizontal: space.sm }}>{section.title}</Text>
           )
         }
-        renderItem={({ item, index, section }) => <Row thread={item} now={now} first={index === 0} last={index === section.data.length - 1} inProject={section.project || shown !== null} onOpen={() => props.onOpen(item.id)} />}
+        renderItem={({ item, section }) => <Row thread={item} rows={rows} now={now} inProject={section.project || shown !== null} onOpen={() => props.onOpen(item.id)} />}
       />
       </View>
       <TabBar at="threads" waiting={(threads ?? []).filter((one) => one.waiting).length} canNew={projects.length > 0} onTab={props.onTab} onNew={() => props.onNew(projects.find((one) => one.name === shown)?.id)} />

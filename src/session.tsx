@@ -9,6 +9,7 @@ import { alertsWanted, clearAlerts, listenOffScreen, newsOf, raise, wantAlerts }
 import { applyUpdate, prependPage } from "./chatSync";
 import { NotDone } from "./client";
 import type { Link } from "./link";
+import { STANDARD_ROWS, type Rows } from "./wire";
 import type { Act, Chat, Confirm, Done, PhoneAgent, PhoneProject, PhoneThread, Start } from "./wire";
 
 export type Session = {
@@ -20,6 +21,8 @@ export type Session = {
   agents: PhoneAgent[];
   /** The open thread's chat; null until it is read. */
   chat: Chat | null;
+  /** How a thread's row is laid out, as the computer's Settings has it. */
+  rows: Rows;
   /** The push, merge, pull request, land or release that waits on a yes. */
   confirm: Confirm | null;
   /** The open thread is not one this phone can open. */
@@ -54,6 +57,7 @@ export function SessionProvider(props: { link: Link; onShut: (why: "revoked" | "
   const [projects, setProjects] = useState<PhoneProject[]>([]);
   const [agents, setAgents] = useState<PhoneAgent[]>([]);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const [rows, setRows] = useState<Rows>(STANDARD_ROWS);
   const [chat, setChat] = useState<Chat | null>(null);
   const [gone, setGone] = useState(false);
   const [offline, setOffline] = useState(false);
@@ -115,6 +119,7 @@ export function SessionProvider(props: { link: Link; onShut: (why: "revoked" | "
           else if (news.event === "projects") setProjects(news.data);
           else if (news.event === "agents") setAgents(news.data);
           else if (news.event === "confirm") setConfirm(news.data);
+          else if (news.event === "rows") setRows(news.data);
           else if (news.event === "gone") setGone(true);
           // An event a newer computer sends and this app does not know is passed over.
           else if (news.event === "chat") {
@@ -156,6 +161,6 @@ export function SessionProvider(props: { link: Link; onShut: (why: "revoked" | "
     [link],
   );
 
-  const session = useMemo<Session>(() => ({ demo: link.demo, threads, projects, agents, confirm, chat, gone, offline, engine, alerts, setAlerts, look, ask, start }), [link, threads, projects, agents, confirm, chat, gone, offline, engine, alerts, setAlerts, look, ask, start]);
+  const session = useMemo<Session>(() => ({ demo: link.demo, threads, projects, agents, rows, confirm, chat, gone, offline, engine, alerts, setAlerts, look, ask, start }), [link, threads, projects, agents, rows, confirm, chat, gone, offline, engine, alerts, setAlerts, look, ask, start]);
   return <Context.Provider value={session}>{props.children}</Context.Provider>;
 }

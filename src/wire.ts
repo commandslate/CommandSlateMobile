@@ -17,6 +17,34 @@ export type PhoneThread = {
   working: boolean;
   /** ISO 8601. */
   at: string;
+  /** What the desktop's row says of it. */
+  row?: RowFacts;
+};
+
+export type RowFacts = {
+  provider?: string;
+  model?: string;
+  repo?: string;
+  moreRepos?: number;
+  branch?: string;
+  diff?: { added: number; removed: number };
+  ci?: "failed" | "running" | "passed";
+  request?: { label: string; merged: boolean };
+  ticket?: string;
+  state?: { kind: string; count?: number };
+  asleep?: boolean;
+  workedMs?: number;
+};
+export type RowPart = "provider" | "title" | "agentState" | "ci" | "diff" | "state" | "repo" | "branch" | "request" | "ticket" | "time" | "active" | "model";
+/** The thread row layout picked on the computer, in Settings > Sidebar. */
+export type Rows = { lines: { start: RowPart[]; end: RowPart[] }[]; density: "compact" | "comfortable" | "roomy"; fill: "none" | "soft" | "card" | "tone" };
+export const STANDARD_ROWS: Rows = {
+  lines: [
+    { start: ["title"], end: ["ci", "diff"] },
+    { start: ["provider", "state", "branch"], end: ["ticket", "request", "agentState"] },
+  ],
+  density: "comfortable",
+  fill: "none",
 };
 
 export type ChatMessage = {
@@ -162,6 +190,7 @@ export type Confirm = { id: string; kind: "land" | "request" | "push" | "merge" 
 
 export type News =
   | { event: "confirm"; data: Confirm | null }
+  | { event: "rows"; data: Rows }
   | { event: "engine"; data: { ready: boolean } }
   | { event: "threads"; data: PhoneThread[] }
   | { event: "projects"; data: PhoneProject[] }

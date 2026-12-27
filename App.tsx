@@ -17,6 +17,7 @@ import { PairingScreen } from "./src/screens/PairingScreen";
 import { SettingsScreen } from "./src/screens/SettingsScreen";
 import { ThreadsScreen } from "./src/screens/ThreadsScreen";
 import { SessionProvider } from "./src/session";
+import { WebAppsScreen } from "./src/screens/WebAppsScreen";
 import { ConfirmSheet } from "./src/ui/ConfirmSheet";
 import { useTheme } from "./src/theme";
 import { words as t } from "./src/words";
@@ -29,7 +30,7 @@ type Stage =
   | { at: "paired"; computer: Computer }
   | { at: "demo" };
 
-type Screens = { Threads: undefined; Chat: { thread: string }; NewThread: { project?: string }; Settings: undefined; Changes: { thread: string } };
+type Screens = { Threads: undefined; Chat: { thread: string }; NewThread: { project?: string }; Settings: undefined; Changes: { thread: string }; WebApps: { thread: string } };
 const Stack = createNativeStackNavigator<Screens>();
 
 function Paired(props: { computer: Computer | null; onLeave: () => void; onShut: (why: "revoked" | "unpaired") => void }) {
@@ -41,8 +42,9 @@ function Paired(props: { computer: Computer | null; onLeave: () => void; onShut:
         <Stack.Screen name="Threads">{({ navigation }) => <ThreadsScreen onOpen={(thread) => navigation.navigate("Chat", { thread })} onNew={(project) => navigation.navigate("NewThread", { project })} onTab={(tab) => tab === "settings" && navigation.navigate("Settings")} />}</Stack.Screen>
         <Stack.Screen name="Settings" options={{ animation: "none" }}>{({ navigation }) => <SettingsScreen computer={computer} onTab={(tab) => tab === "threads" && navigation.popTo("Threads")} onNew={() => navigation.navigate("NewThread", {})} onLeave={props.onLeave} />}</Stack.Screen>
         <Stack.Screen name="NewThread">{({ navigation, route }) => <NewThreadScreen project={route.params.project} onBack={() => navigation.goBack()} onStarted={(thread) => navigation.replace("Chat", { thread })} />}</Stack.Screen>
-        <Stack.Screen name="Chat">{({ navigation, route }) => <ChatScreen thread={route.params.thread} onBack={() => navigation.goBack()} onChanges={() => navigation.navigate("Changes", { thread: route.params.thread })} />}</Stack.Screen>
+        <Stack.Screen name="Chat">{({ navigation, route }) => <ChatScreen thread={route.params.thread} onBack={() => navigation.goBack()} onChanges={() => navigation.navigate("Changes", { thread: route.params.thread })} onWebApps={() => navigation.navigate("WebApps", { thread: route.params.thread })} />}</Stack.Screen>
         <Stack.Screen name="Changes">{({ navigation, route }) => <ChangesScreen thread={route.params.thread} onBack={() => navigation.goBack()} />}</Stack.Screen>
+        <Stack.Screen name="WebApps">{({ navigation, route }) => <WebAppsScreen thread={route.params.thread} onBack={() => navigation.goBack()} />}</Stack.Screen>
       </Stack.Navigator>
       <ConfirmSheet />
     </SessionProvider>

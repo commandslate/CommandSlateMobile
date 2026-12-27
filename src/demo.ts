@@ -205,6 +205,8 @@ export function demoLink(): Link {
         publish();
         return {};
       }
+      if (asked.verb === "runs") return { runs: asked.thread === "t3" ? [{ id: "run1", title: "billing-api:dev", at: "localhost:5173", byAgent: true }] : [] };
+      if (asked.verb === "preview") return { preview: "https://example.com/" };
       if (asked.verb === "confirm") {
         for (const one of listeners) one.tell({ event: "confirm", data: null });
         return {};

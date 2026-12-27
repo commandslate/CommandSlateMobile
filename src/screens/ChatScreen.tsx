@@ -1,4 +1,4 @@
-import { Archive, ArrowDown, ChevronLeft, Ellipsis, FileDiff, Pencil } from "lucide-react-native";
+import { Archive, ArrowDown, ChevronLeft, Ellipsis, FileDiff, Globe, Pencil } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -16,7 +16,7 @@ import type { Act, PhoneTuning } from "../wire";
 import { words as t } from "../words";
 
 /** What can be done to the thread itself: a sheet from the foot of the screen, then a box for a new name or a yes to archiving. */
-function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () => void; onRename: (title: string) => void; onArchive: () => void }) {
+function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () => void; onWebApps: () => void; onRename: (title: string) => void; onArchive: () => void }) {
   const { c } = useTheme();
   const [step, setStep] = useState<"menu" | "rename" | "archive">("menu");
   const [title, setTitle] = useState(props.title);
@@ -34,6 +34,7 @@ function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () =
           {step === "menu" ? (
             <View>
               {row(t.seeChanges, <FileDiff size={18} color={c.text2} />, props.onChanges)}
+              {row(t.webApps, <Globe size={18} color={c.text2} />, props.onWebApps)}
               {row(t.rename, <Pencil size={18} color={c.text2} />, () => setStep("rename"))}
               {row(t.archive, <Archive size={18} color={c.danger} />, () => setStep("archive"), true)}
             </View>
@@ -62,7 +63,7 @@ function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () =
 }
 
 /** One thread: what was said, what waits on the operator, and a reply. */
-export function ChatScreen(props: { thread: string; onBack: () => void; onChanges: () => void }) {
+export function ChatScreen(props: { thread: string; onBack: () => void; onChanges: () => void; onWebApps: () => void }) {
   const { c } = useTheme();
   const { thread } = props;
   const session = useSession();
@@ -167,6 +168,7 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
           title={about?.title ?? ""}
           onClose={() => setMenu(false)}
           onChanges={() => (setMenu(false), props.onChanges())}
+          onWebApps={() => (setMenu(false), props.onWebApps())}
           onRename={(title) => (setMenu(false), void ask({ verb: "rename", thread, title }))}
           onArchive={() => (setMenu(false), void ask({ verb: "archive", thread }).then((done) => done && props.onBack()))}
         />

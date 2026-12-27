@@ -189,10 +189,15 @@ export type Act =
   | { verb: "archive"; thread: string }
   | { verb: "changes"; thread: string }
   | { verb: "shown"; thread: string; message: string }
+  | { verb: "runs"; thread: string }
+  | { verb: "preview"; thread: string; run: string }
   | { verb: "confirm"; confirm: string; approve: boolean }
   | { verb: "diff"; thread: string; turn: string; repo: string };
 
 /** What an ask answers: the chat page an `earlier` asked for, the thread a `start` made, a thread's `changes`, or a turn's `diff`. */
-export type Done = { shown?: Shown; page?: ChatUpdate; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
+/** A run of a thread that serves a web app on the computer. */
+export type PhoneRun = { id: string; title: string; at: string; byAgent: boolean };
+
+export type Done = { runs?: PhoneRun[]; preview?: string; shown?: Shown; page?: ChatUpdate; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
 
 export type Answer = { dismissed: true } | { selected: string[]; freeText?: string };

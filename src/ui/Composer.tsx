@@ -61,7 +61,7 @@ function RiseHead(props: { words: string }) {
 function Rise(props: { children: ReactNode }) {
   const { c } = useTheme();
   return (
-    <ScrollView keyboardShouldPersistTaps="always" style={{ maxHeight: 232, borderRadius: radius.xl, borderWidth: 1, borderColor: c.borderStrong, backgroundColor: c.overlay }}>
+    <ScrollView keyboardShouldPersistTaps="always" style={{ maxHeight: 248, borderRadius: 18, borderWidth: 1, borderColor: c.border, backgroundColor: c.bg, shadowColor: "#000", shadowOpacity: 0.3, shadowRadius: 16, shadowOffset: { width: 0, height: -4 }, elevation: 12 }} contentContainerStyle={{ paddingVertical: 4 }}>
       {props.children}
     </ScrollView>
   );

@@ -16,9 +16,7 @@ export function Button(props: { label: string; kind?: "main" | "plain" | "quiet"
       onPress={() => (tap(), props.onPress())}
       style={({ pressed }) => [
         {
-          minHeight: TOUCH,
-          paddingHorizontal: space.xl,
-          borderRadius: radius.lg,
+          minHeight: TOUCH + 6, paddingHorizontal: space.xl, borderRadius: 15,
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "center",
@@ -26,7 +24,8 @@ export function Button(props: { label: string; kind?: "main" | "plain" | "quiet"
           backgroundColor: kind === "main" ? c.accent : kind === "plain" ? c.raised : "transparent",
           borderWidth: kind === "plain" ? 1 : 0,
           borderColor: c.border,
-          opacity: props.disabled ? 0.45 : pressed ? 0.75 : 1,
+          opacity: props.disabled ? 0.45 : pressed ? 0.8 : 1,
+          transform: [{ scale: pressed ? 0.98 : 1 }],
         },
         props.style,
       ]}

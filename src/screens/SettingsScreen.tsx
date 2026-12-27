@@ -17,8 +17,8 @@ function Group(props: { title: string; note?: string; children: ReactNode }) {
   const { c } = useTheme();
   return (
     <View style={{ gap: space.md }}>
-      <Text style={{ color: c.text3, fontSize: type.small, fontWeight: "600", paddingHorizontal: space.sm }}>{props.title}</Text>
-      <View style={{ borderRadius: radius.xl, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, overflow: "hidden" }}>{props.children}</View>
+      <Text style={{ color: c.textOff, fontSize: type.tiny, fontWeight: "700", letterSpacing: 0.6, textTransform: "uppercase", paddingHorizontal: space.md }}>{props.title}</Text>
+      <View style={{ borderRadius: 16, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, overflow: "hidden" }}>{props.children}</View>
       {props.note ? <Text style={{ color: c.textOff, fontSize: type.tiny, lineHeight: 17, paddingHorizontal: space.sm }}>{props.note}</Text> : null}
     </View>
   );

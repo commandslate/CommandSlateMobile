@@ -123,6 +123,7 @@ function sample(): { threads: PhoneThread[]; chats: Map<string, Chat> } {
 /** A link to nothing: sample threads that answer, held in memory. */
 export function demoLink(): Link {
   const { threads, chats } = sample();
+  let confirmed = false;
   const listeners = new Set<{ thread: string | null; tell: (news: News) => void }>();
   const publish = (thread?: string) => {
     for (const one of listeners) {
@@ -155,6 +156,11 @@ export function demoLink(): Link {
         on.news({ event: "agents", data: AGENTS });
         on.news({ event: "projects", data: PROJECTS });
         on.news({ event: "threads", data: threads.map((t) => ({ ...t })) });
+        // One card to try, the first time the payments thread is opened.
+        if (thread === "t3" && !confirmed) {
+          confirmed = true;
+          on.news({ event: "confirm", data: { id: "c1", kind: "push", by: "Claude Code", title: "Push chore/payments-sdk-9 to origin", detail: ["billing-api  chore/payments-sdk-9", "3 commits, 11 files", "a41c9e2 Move charges to sdk.charges.create", "77d0b1f Move refunds", "e09f3aa Update tests"] } });
+        }
         const chat = thread ? chats.get(thread) : undefined;
         if (chat) on.news({ event: "chat", data: { type: "threadChat", ...chat } });
         else if (thread) on.news({ event: "gone", data: { thread } });
@@ -197,6 +203,10 @@ export function demoLink(): Link {
         threads.splice(threads.findIndex((t) => t.id === asked.thread), 1);
         chats.delete(asked.thread);
         publish();
+        return {};
+      }
+      if (asked.verb === "confirm") {
+        for (const one of listeners) one.tell({ event: "confirm", data: null });
         return {};
       }
       if (asked.verb === "shown")

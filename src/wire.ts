@@ -157,7 +157,11 @@ export type PhoneTurn = {
 /** One file a turn changed; each line of `hunks` is led by `+`, `-` or two spaces. */
 export type PhoneDiffFile = { path: string; oldPath?: string; change: string; added: number; removed: number; binary?: boolean; hunks?: string };
 
+/** A card that waits on a yes before an agent's work leaves the thread. */
+export type Confirm = { id: string; kind: "land" | "request" | "push" | "merge" | "release"; by: string; title: string; detail: string[] };
+
 export type News =
+  | { event: "confirm"; data: Confirm | null }
   | { event: "engine"; data: { ready: boolean } }
   | { event: "threads"; data: PhoneThread[] }
   | { event: "projects"; data: PhoneProject[] }
@@ -185,6 +189,7 @@ export type Act =
   | { verb: "archive"; thread: string }
   | { verb: "changes"; thread: string }
   | { verb: "shown"; thread: string; message: string }
+  | { verb: "confirm"; confirm: string; approve: boolean }
   | { verb: "diff"; thread: string; turn: string; repo: string };
 
 /** What an ask answers: the chat page an `earlier` asked for, the thread a `start` made, a thread's `changes`, or a turn's `diff`. */

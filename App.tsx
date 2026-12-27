@@ -17,6 +17,7 @@ import { PairingScreen } from "./src/screens/PairingScreen";
 import { SettingsScreen } from "./src/screens/SettingsScreen";
 import { ThreadsScreen } from "./src/screens/ThreadsScreen";
 import { SessionProvider } from "./src/session";
+import { ConfirmSheet } from "./src/ui/ConfirmSheet";
 import { useTheme } from "./src/theme";
 import { words as t } from "./src/words";
 
@@ -43,6 +44,7 @@ function Paired(props: { computer: Computer | null; onLeave: () => void; onShut:
         <Stack.Screen name="Chat">{({ navigation, route }) => <ChatScreen thread={route.params.thread} onBack={() => navigation.goBack()} onChanges={() => navigation.navigate("Changes", { thread: route.params.thread })} />}</Stack.Screen>
         <Stack.Screen name="Changes">{({ navigation, route }) => <ChangesScreen thread={route.params.thread} onBack={() => navigation.goBack()} />}</Stack.Screen>
       </Stack.Navigator>
+      <ConfirmSheet />
     </SessionProvider>
   );
 }

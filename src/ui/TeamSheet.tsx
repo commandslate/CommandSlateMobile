@@ -58,12 +58,12 @@ function NoTeam() {
   );
 }
 
-export function TeamSheet(props: { onClose: () => void; space?: string | null; project?: string }) {
+export function TeamSheet(props: { onClose: () => void; space?: string | null; project?: string; first?: string }) {
   const { c } = useTheme();
   const { ask } = useSession();
   const [team, setTeam] = useState<Mate[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(props.first ?? null);
   const [form, setForm] = useState<"new" | "edit" | null>(null);
   // In a project, its own team alone.
   const mine = team && props.space != null ? team.filter((one) => one.space === props.space) : team;

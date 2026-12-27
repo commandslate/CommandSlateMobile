@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronRight, GitBranch, GitPullRequest, Moon, Timer, MessagesSquare, Pin, Plus, Search, Users } from "lucide-react-native";
-import { useMemo, useState, type ReactNode } from "react";
-import { Pressable, ScrollView, SectionList, Text, TextInput, View } from "react-native";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { ActivityIndicator, Pressable, ScrollView, SectionList, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { span } from "../ui/ChatParts";
@@ -9,11 +9,12 @@ import { TAB_BAR_SPACE, TabBar, type Tab } from "../ui/TabBar";
 import { useSession } from "../session";
 import { tap } from "../touch";
 import { SearchSheet } from "../ui/MoreSheets";
+import { Face } from "../ui/Face";
 import { TeamSheet } from "../ui/TeamSheet";
 import { ThreadActions } from "../ui/ThreadActions";
 import { mono, radius, space, TOUCH, type, useTheme } from "../theme";
 import { Banner, Mark, Skeleton } from "../ui/parts";
-import type { PhoneThread, RowPart, Rows } from "../wire";
+import type { Mate, PhoneThread, RowPart, Rows } from "../wire";
 import { words as t } from "../words";
 
 /** How long ago [iso] was, in the fewest letters. */
@@ -200,7 +201,13 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
   const [query, setQuery] = useState("");
   const sought = query.trim().toLowerCase();
   const [said, setSaid] = useState<string | null>(null);
-  const [team, setTeam] = useState(false);
+  const [team, setTeam] = useState<{ space: string | null; project?: string; first?: string } | null>(null);
+  // Each project's teammates sit under it; read again when the team sheet shuts, where one may have been added.
+  const [mates, setMates] = useState<Mate[]>([]);
+  const { ask } = useSession();
+  useEffect(() => {
+    if (team === null) ask({ verb: "team" }).then((done) => setMates(done.team ?? []), () => undefined);
+  }, [ask, team]);
   const depths = useMemo(() => new Map<string, number>(), []);
   const sections = useMemo(() => {
     depths.clear();
@@ -267,7 +274,7 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
               {shown === null ? t.threads : shown || t.noProject}
             </Text>
             <View style={{ flex: 1 }} />
-            <Pressable accessibilityRole="button" accessibilityLabel={t.team} hitSlop={8} onPress={() => setTeam(true)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.sm, height: 34, paddingHorizontal: space.lg, borderRadius: 17, borderWidth: 1, borderColor: c.border, backgroundColor: pressed ? c.raised : c.surface })}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t.team} hitSlop={8} onPress={() => setTeam({ space: shown, project: projects.find((one) => one.name === shown)?.id })} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.sm, height: 34, paddingHorizontal: space.lg, borderRadius: 17, borderWidth: 1, borderColor: c.border, backgroundColor: pressed ? c.raised : c.surface })}>
               <Users size={15} color={c.text2} />
               <Text style={{ color: c.text, fontSize: type.small, fontWeight: "600" }}>{t.team}</Text>
             </Pressable>
@@ -289,6 +296,7 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
         ListEmptyComponent={!threads ? <Skeleton rows={6} /> : <Text style={{ color: c.text3, fontSize: type.base, lineHeight: 22, paddingTop: space.xxl }}>{sought ? t.noMatches : t.noThreads}</Text>}
         renderSectionHeader={({ section }) =>
           section.project ? (
+            <View>
             <View style={{ flexDirection: "row", alignItems: "center", paddingTop: space.lg }}>
             <Pressable
               accessibilityRole="button"
@@ -309,6 +317,18 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
               </Pressable>
             ) : null}
             </View>
+            {!shut.has(section.key) && mates.some((one) => one.space === (projects.find((p) => p.id === section.id)?.name ?? "")) ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.md, paddingLeft: space.sm, paddingBottom: space.md }}>
+                {mates.filter((one) => one.space === (projects.find((p) => p.id === section.id)?.name ?? "")).map((one) => (
+                  <Pressable key={one.id} accessibilityRole="button" accessibilityLabel={one.name} onPress={() => (tap(), setTeam({ space: one.space, project: section.id, first: one.id }))} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.sm, height: 40, paddingLeft: 4, paddingRight: space.lg, borderRadius: 20, borderWidth: 1, borderColor: one.state === "needsYou" ? c.warning : c.border, backgroundColor: pressed ? c.raised : c.surface })}>
+                    <Face face={one.face} hue={one.hue} size={32} state={one.state} />
+                    <Text numberOfLines={1} style={{ maxWidth: 110, color: c.text2, fontSize: type.small, fontWeight: "600" }}>{one.name}</Text>
+                    {one.state === "working" ? <ActivityIndicator size="small" color={c.warning} /> : one.state === "newReply" || one.state === "needsYou" ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: one.state === "needsYou" ? c.warning : c.accent }} /> : null}
+                  </Pressable>
+                ))}
+              </ScrollView>
+            ) : null}
+            </View>
           ) : (
             <Text style={{ color: c.warning, fontSize: type.small, fontWeight: "600", paddingTop: space.xl + 2, paddingBottom: space.md, paddingHorizontal: space.sm }}>{section.title}</Text>
           )
@@ -318,7 +338,7 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
       </View>
       {said !== null ? <SearchSheet first={said} onOpen={(thread) => (setSaid(null), props.onOpen(thread))} onClose={() => setSaid(null)} /> : null}
       {heldThread ? <ThreadActions thread={heldThread} onClose={() => setHeld(null)} /> : null}
-      {team ? <TeamSheet space={shown} project={projects.find((one) => one.name === shown)?.id} onClose={() => setTeam(false)} /> : null}
+      {team ? <TeamSheet space={team.space} project={team.project} first={team.first} onClose={() => setTeam(null)} /> : null}
       <TabBar at="threads" waiting={(threads ?? []).filter((one) => one.waiting).length} canNew={projects.length > 0} onTab={props.onTab} onNew={() => props.onNew(projects.find((one) => one.name === shown)?.id)} />
     </SafeAreaView>
   );

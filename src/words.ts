@@ -192,6 +192,7 @@ export const words = {
   team: "Team",
   teamMate: "Teammate",
   teamAll: "All",
+  bots: (n: number) => (n === 1 ? "1 bot" : `${n} bots`),
   pickProject: "Pick a project",
   mateAdd: "Add teammate",
   mateEdit: "Edit",

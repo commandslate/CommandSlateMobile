@@ -298,7 +298,13 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
               </Pressable>
             ) : null}
             </View>
-            {shut.has(section.key)
+            {!shut.has(section.key) && section.id && mates.some((one) => one.project === section.id) ? (
+              <Pressable accessibilityRole="button" accessibilityState={{ expanded: !shut.has(`bots:${section.key}`) }} onPress={() => toggle(`bots:${section.key}`)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 30, paddingHorizontal: space.sm, opacity: pressed ? 0.6 : 1 })}>
+                {shut.has(`bots:${section.key}`) ? <ChevronRight size={13} color={c.textOff} /> : <ChevronDown size={13} color={c.textOff} />}
+                <Text style={{ color: c.textOff, fontSize: type.tiny, fontWeight: "700", letterSpacing: 0.6, textTransform: "uppercase" }}>{t.bots(mates.filter((one, at) => one.project === section.id && mates.findIndex((other) => other.id === one.id) === at).length)}</Text>
+              </Pressable>
+            ) : null}
+            {shut.has(section.key) || shut.has(`bots:${section.key}`)
               ? null
               : mates
                   .filter((one, at) => one.project === section.id && mates.findIndex((other) => other.id === one.id) === at)

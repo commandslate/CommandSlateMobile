@@ -72,6 +72,8 @@ export const words = {
   noMatches: "No thread matches that.",
   more: "More",
   seeChanges: "See changes",
+  seeChangesAbout: "What each turn changed, file by file",
+  archiveAbout: "Takes it off the list",
   rename: "Rename",
   renameTitle: "Rename this thread",
   save: "Save",

@@ -1,4 +1,4 @@
-import { Archive, ArrowDown, ChevronLeft, Ellipsis, FileDiff, Pencil } from "lucide-react-native";
+import { Archive, ArrowDown, ChevronLeft, ChevronRight, Ellipsis, FileDiff, Pencil } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -9,6 +9,7 @@ import { radius, space, TOUCH, type, useTheme } from "../theme";
 import { ApprovalCard, QuestionCard } from "../ui/Asks";
 import { GoalBar, LimitCard, Working, count, span } from "../ui/ChatParts";
 import { RunBar } from "../ui/RunBar";
+import { Sheet, SheetGroup, SheetRow } from "../ui/Sheet";
 import { Timeline } from "../ui/Timeline";
 import { Composer } from "../ui/Composer";
 import { AgentMark } from "../ui/Marks";
@@ -21,44 +22,32 @@ function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () =
   const { c } = useTheme();
   const [step, setStep] = useState<"menu" | "rename" | "archive">("menu");
   const [title, setTitle] = useState(props.title);
-  const row = (label: string, icon: React.ReactNode, onPress: () => void, danger = false) => (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.lg, minHeight: TOUCH + 8, paddingHorizontal: space.xl, backgroundColor: pressed ? c.raised : "transparent" })}>
-      {icon}
-      <Text style={{ color: danger ? c.danger : c.text, fontSize: type.base }}>{label}</Text>
-    </Pressable>
-  );
   return (
-    <Modal transparent animationType="fade" onRequestClose={props.onClose}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <Pressable accessibilityLabel={t.cancel} onPress={props.onClose} style={{ flex: 1, backgroundColor: "rgba(0, 0, 0, 0.45)" }} />
-        <SafeAreaView edges={["bottom"]} style={{ backgroundColor: c.overlay, borderTopLeftRadius: radius.xl + 4, borderTopRightRadius: radius.xl + 4, paddingVertical: space.md }}>
-          {step === "menu" ? (
-            <View>
-              {row(t.seeChanges, <FileDiff size={18} color={c.text2} />, props.onChanges)}
-              {row(t.rename, <Pencil size={18} color={c.text2} />, () => setStep("rename"))}
-              {row(t.archive, <Archive size={18} color={c.danger} />, () => setStep("archive"), true)}
-            </View>
-          ) : step === "rename" ? (
-            <View style={{ padding: space.xl, gap: space.lg }}>
-              <Text accessibilityRole="header" style={{ color: c.text, fontSize: type.base, fontWeight: "600" }}>{t.renameTitle}</Text>
-              <TextInput autoFocus value={title} onChangeText={setTitle} maxLength={200} accessibilityLabel={t.renameTitle} returnKeyType="done" onSubmitEditing={() => title.trim() && props.onRename(title.trim())} style={{ minHeight: TOUCH, color: c.text, fontSize: type.base, backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderStrong, borderRadius: radius.lg, paddingHorizontal: space.xl }} />
-              <View style={{ flexDirection: "row", gap: space.md }}>
-                <Button kind="plain" label={t.cancel} onPress={props.onClose} style={{ flex: 1 }} />
-                <Button label={t.save} disabled={!title.trim() || title.trim() === props.title} onPress={() => props.onRename(title.trim())} style={{ flex: 1 }} />
-              </View>
-            </View>
-          ) : (
-            <View style={{ padding: space.xl, gap: space.lg }}>
-              <Text style={{ color: c.text2, fontSize: type.base, lineHeight: 22 }}>{t.archiveAsk}</Text>
-              <View style={{ flexDirection: "row", gap: space.md }}>
-                <Button kind="plain" label={t.cancel} onPress={props.onClose} style={{ flex: 1 }} />
-                <Button label={t.archiveYes} onPress={props.onArchive} style={{ flex: 1 }} />
-              </View>
-            </View>
-          )}
-        </SafeAreaView>
-      </KeyboardAvoidingView>
-    </Modal>
+    <Sheet onClose={props.onClose} title={step === "rename" ? t.renameTitle : step === "archive" ? t.archive : props.title || t.untitled}>
+      {step === "menu" ? (
+        <SheetGroup>
+          <SheetRow first icon={<FileDiff size={17} color={c.text2} />} label={t.seeChanges} detail={t.seeChangesAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onChanges} />
+          <SheetRow icon={<Pencil size={17} color={c.text2} />} label={t.rename} onPress={() => setStep("rename")} />
+          <SheetRow danger icon={<Archive size={17} color={c.danger} />} label={t.archive} detail={t.archiveAbout} onPress={() => setStep("archive")} />
+        </SheetGroup>
+      ) : step === "rename" ? (
+        <View style={{ gap: space.lg }}>
+          <TextInput autoFocus value={title} onChangeText={setTitle} maxLength={200} accessibilityLabel={t.renameTitle} returnKeyType="done" onSubmitEditing={() => title.trim() && props.onRename(title.trim())} style={{ minHeight: TOUCH + 6, color: c.text, fontSize: type.base, backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderStrong, borderRadius: 14, paddingHorizontal: space.xl }} />
+          <View style={{ flexDirection: "row", gap: space.md }}>
+            <Button kind="plain" label={t.cancel} onPress={props.onClose} style={{ flex: 1 }} />
+            <Button label={t.save} disabled={!title.trim() || title.trim() === props.title} onPress={() => props.onRename(title.trim())} style={{ flex: 1 }} />
+          </View>
+        </View>
+      ) : (
+        <View style={{ gap: space.xl }}>
+          <Text style={{ color: c.text2, fontSize: type.base, lineHeight: 22 }}>{t.archiveAsk}</Text>
+          <View style={{ flexDirection: "row", gap: space.md }}>
+            <Button kind="plain" label={t.cancel} onPress={props.onClose} style={{ flex: 1 }} />
+            <Button label={t.archiveYes} onPress={props.onArchive} style={{ flex: 1 }} />
+          </View>
+        </View>
+      )}
+    </Sheet>
   );
 }
 

@@ -1,14 +1,14 @@
 // The web apps a thread's runs serve on the computer, as a strip in its chat,
 // and a browser to try one in. The phone names a run, never an address: the computer answers with
 // a link that works once, and passes the page through from there.
-import { RotateCw, X } from "lucide-react-native";
+import { RotateCw } from "lucide-react-native";
 import { createElement, useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Linking, Modal, Platform, Pressable, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { ActivityIndicator, Linking, Platform, Pressable, Text, View } from "react-native";
 
 import { useSession } from "../session";
 import { mono, space, TOUCH, type, useTheme } from "../theme";
 import { tap } from "../touch";
+import { Sheet } from "./Sheet";
 import type { PhoneRun } from "../wire";
 import { words as t } from "../words";
 
@@ -44,29 +44,27 @@ function Browser(props: { run: PhoneRun; url: string; onClose: () => void }) {
       />
     );
   };
-  const button = (label: string, icon: React.ReactNode, onPress: () => void) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={4} onPress={onPress} style={({ pressed }) => ({ width: TOUCH, height: TOUCH, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
-      {icon}
-    </Pressable>
-  );
   return (
-    <Modal animationType="slide" onRequestClose={props.onClose}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
-        <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: space.sm, minHeight: TOUCH + 8, borderBottomWidth: 1, borderBottomColor: c.border }}>
-          {button(t.close, <X size={22} color={c.text2} />, props.onClose)}
-          <View style={{ flex: 1, alignItems: "center" }}>
-            <Text numberOfLines={1} style={{ color: c.text, fontSize: type.small + 1, fontWeight: "600" }}>
-              {props.run.title}
-            </Text>
-            <Text numberOfLines={1} style={{ color: c.text3, fontSize: type.tiny, fontFamily: mono }}>
-              {props.run.at}
-            </Text>
+    <Sheet
+      tall
+      flush
+      onClose={props.onClose}
+      title={props.run.title}
+      subtitle={props.run.at}
+      trail={
+        loading && Platform.OS !== "web" ? (
+          <View style={{ width: 32, alignItems: "center" }}>
+            <ActivityIndicator color={c.text3} />
           </View>
-          {loading && Platform.OS !== "web" ? <View style={{ width: TOUCH, alignItems: "center" }}><ActivityIndicator color={c.text3} /></View> : button(t.webReload, <RotateCw size={19} color={c.text2} />, () => view.current?.reload())}
-        </View>
-        {page()}
-      </SafeAreaView>
-    </Modal>
+        ) : (
+          <Pressable accessibilityRole="button" accessibilityLabel={t.webReload} hitSlop={6} onPress={() => view.current?.reload()} style={({ pressed }) => ({ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: c.raised, opacity: pressed ? 0.6 : 1 })}>
+            <RotateCw size={15} color={c.text2} strokeWidth={2.4} />
+          </Pressable>
+        )
+      }
+    >
+      {page()}
+    </Sheet>
   );
 }
 

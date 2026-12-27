@@ -4,8 +4,7 @@
 // file the agent showed.
 import { Bot, ChevronRight, FileText, Globe, Image as ImageIcon, Layers, Sparkles, SquareTerminal, Workflow, X } from "lucide-react-native";
 import { createContext, createElement, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { ActivityIndicator, Image, Platform, Pressable, ScrollView, Text, View } from "react-native";
 
 import { mono, radius, space, TOUCH, type, useTheme } from "../theme";
 import { bareName, clusterCounts, liveActivity, stepKind, timelineOf, took, type Item } from "../timeline";
@@ -16,6 +15,7 @@ import { count, Plan, span } from "./ChatParts";
 import { Markdown } from "./Markdown";
 import { Message, ToolStep } from "./Message";
 import { Button, Mark } from "./parts";
+import { Sheet } from "./Sheet";
 
 type Around = { subAgents: SubAgent[]; workflowRuns: WorkflowRun[]; fetchShown: (message: string) => Promise<Shown | null> };
 const AroundContext = createContext<Around>({ subAgents: [], workflowRuns: [], fetchShown: async () => null });
@@ -100,20 +100,7 @@ function AgentSheet(props: { agent?: SubAgent; step: ChatMessage; onClose: () =>
   const facts = agent ? [t.agentStatus[agent.status] ?? agent.status, agent.startedAt !== undefined && agent.endedAt !== undefined ? span(agent.endedAt - agent.startedAt) : null, agent.toolCalls > 0 ? t.toolCalls(agent.toolCalls) : null, agent.tokens ? t.tokens(count(agent.tokens)) : null].filter(Boolean).join(" · ") : "";
   const head = { color: c.text3, fontSize: type.tiny, fontWeight: "700", letterSpacing: 0.4, textTransform: "uppercase" } as const;
   return (
-    <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={props.onClose}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, paddingLeft: space.xl, paddingRight: space.sm, minHeight: TOUCH + 12, borderBottomWidth: 1, borderBottomColor: c.border }}>
-          <Mark state={running ? "working" : "idle"} />
-          <View style={{ flex: 1, gap: 1 }}>
-            <Text numberOfLines={1} accessibilityRole="header" style={{ color: c.text, fontSize: type.base, fontWeight: "600" }}>
-              {agent?.description || step.detail || agent?.name || t.subAgent}
-            </Text>
-            {facts ? <Text numberOfLines={1} style={{ color: c.text3, fontSize: type.tiny }}>{[agent?.name, agent?.model, facts].filter(Boolean).join(" · ")}</Text> : null}
-          </View>
-          <Pressable accessibilityRole="button" accessibilityLabel={t.close} hitSlop={6} onPress={props.onClose} style={({ pressed }) => ({ width: TOUCH, height: TOUCH, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
-            <X size={22} color={c.text2} />
-          </Pressable>
-        </View>
+    <Sheet tall flush onClose={props.onClose} title={agent?.description || step.detail || agent?.name || t.subAgent} subtitle={[agent?.name, agent?.model, facts].filter(Boolean).join(" · ") || undefined} lead={<Mark state={running ? "working" : "idle"} />}>
         <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.xl }}>
           {agent?.prompt ? (
             <View style={{ gap: space.md }}>
@@ -135,8 +122,7 @@ function AgentSheet(props: { agent?: SubAgent; step: ChatMessage; onClose: () =>
             </View>
           ) : null}
         </ScrollView>
-      </SafeAreaView>
-    </Modal>
+    </Sheet>
   );
 }
 
@@ -314,16 +300,7 @@ function ShownSheet(props: { id: string; title: string; onClose: () => void }) {
   const { c } = useTheme();
   const { file, state, again } = useShown(props.id, true);
   return (
-    <Modal animationType="slide" onRequestClose={props.onClose}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
-        <View style={{ flexDirection: "row", alignItems: "center", paddingLeft: space.xl, paddingRight: space.sm, minHeight: TOUCH + 8, borderBottomWidth: 1, borderBottomColor: c.border }}>
-          <Text numberOfLines={1} accessibilityRole="header" style={{ flex: 1, color: c.text, fontSize: type.base, fontWeight: "600" }}>
-            {props.title}
-          </Text>
-          <Pressable accessibilityRole="button" accessibilityLabel={t.close} hitSlop={6} onPress={props.onClose} style={({ pressed }) => ({ width: TOUCH, height: TOUCH, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
-            <X size={22} color={c.text2} />
-          </Pressable>
-        </View>
+    <Sheet tall flush onClose={props.onClose} title={props.title} subtitle={file ? t.shownKind[file.kind] : undefined}>
         {file ? (
           file.kind === "page" ? (
             <Page file={file} />
@@ -349,8 +326,7 @@ function ShownSheet(props: { id: string; title: string; onClose: () => void }) {
             )}
           </View>
         )}
-      </SafeAreaView>
-    </Modal>
+    </Sheet>
   );
 }
 

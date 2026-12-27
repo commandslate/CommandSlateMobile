@@ -2,7 +2,8 @@
 // a project's tile (its picture, or its first letter on its own colour).
 import { Bot, MessageSquare } from "lucide-react-native";
 import { Image, Text, View } from "react-native";
-import { SvgXml } from "react-native-svg";
+// The style-aware drawer: a logo that colours itself through a style sheet or style attributes keeps its colours.
+import { SvgCssXml as SvgXml } from "react-native-svg/css";
 
 import { MARKS } from "../marks";
 import { useTheme } from "../theme";

@@ -1,10 +1,11 @@
 import { Archive, ArrowDown, CircleUser, ChevronLeft, ChevronRight, Ellipsis, Folder, GitBranch, GitPullRequest, MessagesSquare, Pin, PinOff, Sparkles, AlarmClock, AlarmClockOff, Check, FolderTree, Inbox, X, SquareTerminal, Workflow, FileDiff, Pencil } from "lucide-react-native";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { ActivityIndicator, Animated, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { NotDone } from "../client";
 import { useSession } from "../session";
+import { tap } from "../touch";
 import { radius, space, TOUCH, type, useTheme } from "../theme";
 import { ApprovalCard, QuestionCard } from "../ui/Asks";
 import { GoalBar, LimitCard, Working, count, span } from "../ui/ChatParts";
@@ -25,9 +26,22 @@ import type { Act, Group, Chat, PhoneTuning } from "../wire";
 import { words as t } from "../words";
 
 /** What can be done to the thread itself: a sheet from the foot of the screen, then a box for a new name or a yes to archiving. */
+/** One thing a thread opens, in the menu's grid: four to a row. */
+function Tile(props: { icon: ReactNode; label: string; onPress: () => void }) {
+  const { c } = useTheme();
+  return (
+    <View style={{ width: "25%", padding: space.sm / 2 }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={props.label} onPress={() => (tap(), props.onPress())} style={({ pressed }) => ({ height: 72, alignItems: "center", justifyContent: "center", gap: 6, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, backgroundColor: pressed ? c.raised : c.surface })}>
+        {props.icon}
+        <Text numberOfLines={1} style={{ color: c.text2, fontSize: 11, fontWeight: "600", paddingHorizontal: 4 }}>{props.label}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () => void; onGit: () => void; onFiles: () => void; onChecks: () => void; onPrs: () => void; onSides: () => void; onTerms: () => void; onAccount: () => void; onRetitle: () => void; pinned: boolean; onPin: () => void; thread: string; away?: "snoozed" | "tidied"; onRename: (title: string) => void; onArchive: () => void }) {
   const { c } = useTheme();
-  const [step, setStep] = useState<"menu" | "rename" | "archive" | "snooze" | "group">("menu");
+  const [step, setStep] = useState<"menu" | "title" | "away" | "rename" | "archive" | "snooze" | "group">("menu");
   const { ask } = useSession();
   const [groups, setGroups] = useState<Group[] | null>(null);
   const put = (act: Act) => void ask(act).then(props.onClose, props.onClose);
@@ -36,7 +50,7 @@ function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () =
   }, [step, ask, props.thread]);
   const [title, setTitle] = useState(props.title);
   return (
-    <Sheet onClose={props.onClose} title={step === "rename" ? t.renameTitle : step === "archive" ? t.archive : step === "snooze" ? t.snooze : step === "group" ? t.groupMove : props.title || t.untitled}>
+    <Sheet onClose={props.onClose} title={step === "rename" ? t.renameTitle : step === "archive" ? t.archive : step === "snooze" ? t.snooze : step === "group" ? t.groupMove : step === "away" ? t.organise : step === "title" ? t.rename : props.title || t.untitled}>
       {step === "snooze" ? (
         <SheetGroup>
           {props.away === "snoozed" ? <SheetRow first icon={<AlarmClockOff size={17} color={c.text2} />} label={t.snoozeWake} onPress={() => put({ verb: "snooze", thread: props.thread, hours: 0 })} /> : null}
@@ -55,24 +69,35 @@ function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () =
         )
       ) : step === "menu" ? (
         <ScrollView style={{ flexGrow: 0 }} showsVerticalScrollIndicator={false}>
+          {/* What a thread opens, as tiles; what is done to it, as rows. */}
+          <View style={{ flexDirection: "row", flexWrap: "wrap", marginHorizontal: -space.sm / 2, marginBottom: space.lg }}>
+            <Tile icon={<FileDiff size={20} color={c.text} />} label={t.changesShort} onPress={props.onChanges} />
+            <Tile icon={<Folder size={20} color={c.text} />} label={t.files} onPress={props.onFiles} />
+            <Tile icon={<GitBranch size={20} color={c.text} />} label={t.git} onPress={props.onGit} />
+            <Tile icon={<Workflow size={20} color={c.text} />} label={t.checks} onPress={props.onChecks} />
+            <Tile icon={<GitPullRequest size={20} color={c.text} />} label={t.prsShort} onPress={props.onPrs} />
+            <Tile icon={<SquareTerminal size={20} color={c.text} />} label={t.terms} onPress={props.onTerms} />
+            <Tile icon={<MessagesSquare size={20} color={c.text} />} label={t.sides} onPress={props.onSides} />
+            <Tile icon={<CircleUser size={20} color={c.text} />} label={t.account} onPress={props.onAccount} />
+          </View>
         <SheetGroup>
-          <SheetRow first icon={<FileDiff size={17} color={c.text2} />} label={t.seeChanges} detail={t.seeChangesAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onChanges} />
-          <SheetRow icon={<Folder size={17} color={c.text2} />} label={t.files} detail={t.filesAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onFiles} />
-          <SheetRow icon={<GitBranch size={17} color={c.text2} />} label={t.git} detail={t.gitAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onGit} />
-          <SheetRow icon={<Pencil size={17} color={c.text2} />} label={t.rename} onPress={() => setStep("rename")} />
-          <SheetRow icon={<Sparkles size={17} color={c.text2} />} label={t.retitle} detail={t.retitleAbout} onPress={props.onRetitle} />
+          <SheetRow first icon={<Pencil size={17} color={c.text2} />} label={t.rename} end={<ChevronRight size={16} color={c.textOff} />} onPress={() => setStep("title")} />
           <SheetRow icon={props.pinned ? <PinOff size={17} color={c.text2} /> : <Pin size={17} color={c.text2} />} label={props.pinned ? t.unpin : t.pin} onPress={props.onPin} />
-          <SheetRow icon={<Workflow size={17} color={c.text2} />} label={t.checks} detail={t.checksAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onChecks} />
-          <SheetRow icon={<GitPullRequest size={17} color={c.text2} />} label={t.prs} detail={t.prsAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onPrs} />
-          <SheetRow icon={<SquareTerminal size={17} color={c.text2} />} label={t.terms} detail={t.termsAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onTerms} />
-          <SheetRow icon={<MessagesSquare size={17} color={c.text2} />} label={t.sides} detail={t.sidesAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onSides} />
-          <SheetRow icon={<CircleUser size={17} color={c.text2} />} label={t.account} detail={t.accountAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onAccount} />
-          <SheetRow icon={<AlarmClock size={17} color={c.text2} />} label={t.snooze} detail={t.snoozeAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={() => setStep("snooze")} />
-          <SheetRow icon={<Inbox size={17} color={c.text2} />} label={props.away === "tidied" ? t.tidyBack : t.tidy} detail={props.away === "tidied" ? undefined : t.tidyAbout} onPress={() => put({ verb: "tidy", thread: props.thread, tidied: props.away !== "tidied" })} />
-          <SheetRow icon={<FolderTree size={17} color={c.text2} />} label={t.groupMove} end={<ChevronRight size={16} color={c.textOff} />} onPress={() => setStep("group")} />
-          <SheetRow danger icon={<Archive size={17} color={c.danger} />} label={t.archive} detail={t.archiveAbout} onPress={() => setStep("archive")} />
+          <SheetRow icon={<Inbox size={17} color={c.text2} />} label={t.organise} detail={t.organiseAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={() => setStep("away")} />
+          <SheetRow danger icon={<Archive size={17} color={c.danger} />} label={t.archive} onPress={() => setStep("archive")} />
         </SheetGroup>
         </ScrollView>
+      ) : step === "title" ? (
+        <SheetGroup>
+          <SheetRow first icon={<Pencil size={17} color={c.text2} />} label={t.renameType} onPress={() => setStep("rename")} />
+          <SheetRow icon={<Sparkles size={17} color={c.text2} />} label={t.retitle} detail={t.retitleAbout} onPress={props.onRetitle} />
+        </SheetGroup>
+      ) : step === "away" ? (
+        <SheetGroup>
+          <SheetRow first icon={<AlarmClock size={17} color={c.text2} />} label={t.snooze} detail={t.snoozeAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={() => setStep("snooze")} />
+          <SheetRow icon={<Inbox size={17} color={c.text2} />} label={props.away === "tidied" ? t.tidyBack : t.tidy} detail={props.away === "tidied" ? undefined : t.tidyAbout} onPress={() => put({ verb: "tidy", thread: props.thread, tidied: props.away !== "tidied" })} />
+          <SheetRow icon={<FolderTree size={17} color={c.text2} />} label={t.groupMove} end={<ChevronRight size={16} color={c.textOff} />} onPress={() => setStep("group")} />
+        </SheetGroup>
       ) : step === "rename" ? (
         <View style={{ gap: space.lg }}>
           <TextInput autoFocus value={title} onChangeText={setTitle} maxLength={200} accessibilityLabel={t.renameTitle} returnKeyType="done" onSubmitEditing={() => title.trim() && props.onRename(title.trim())} style={{ minHeight: TOUCH + 6, color: c.text, fontSize: type.base, backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderStrong, borderRadius: 14, paddingHorizontal: space.xl }} />

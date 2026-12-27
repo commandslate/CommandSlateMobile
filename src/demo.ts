@@ -205,6 +205,8 @@ export function demoLink(): Link {
         publish();
         return {};
       }
+      if (asked.verb === "git") return { git: asked.thread === "t4" ? [] : [{ id: "r1", name: "billing-api", branch: "chore/payments-sdk-9", upstream: true, ahead: 3, behind: 1, changed: 4, added: 230, removed: 187, conflicts: 0 }, { id: "r2", name: "storefront-web", branch: "chore/payments-sdk-9", upstream: false, ahead: 0, behind: 0, changed: 0, added: 0, removed: 0, conflicts: 0 }] };
+      if (asked.verb === "gitDo") return { gitDone: { ok: asked.op !== "pull", message: asked.op === "pull" ? "fatal: Not possible to fast-forward, aborting." : asked.op === "commit" ? "[chore/payments-sdk-9 4f1c2aa] " + asked.message : "Everything up-to-date" } };
       if (asked.verb === "runs") return { runs: asked.thread === "t3" ? [{ id: "run1", title: "billing-api:dev", at: "localhost:5173", byAgent: true }] : [] };
       if (asked.verb === "preview") return { preview: "https://example.com/" };
       if (asked.verb === "confirm") {

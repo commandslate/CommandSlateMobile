@@ -218,6 +218,8 @@ export type Act =
   | { verb: "archive"; thread: string }
   | { verb: "changes"; thread: string }
   | { verb: "shown"; thread: string; message: string }
+  | { verb: "git"; thread: string }
+  | { verb: "gitDo"; thread: string; repo: string; op: GitOp; message?: string }
   | { verb: "runs"; thread: string }
   | { verb: "preview"; thread: string; run: string }
   | { verb: "confirm"; confirm: string; approve: boolean }
@@ -227,6 +229,9 @@ export type Act =
 /** A run of a thread that serves a web app on the computer. */
 export type PhoneRun = { id: string; title: string; at: string; byAgent: boolean };
 
-export type Done = { runs?: PhoneRun[]; preview?: string; shown?: Shown; page?: ChatUpdate; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
+export type GitOp = "commit" | "fetch" | "pull" | "push";
+/** One repo of a thread, where its agent works in it. */
+export type GitRepo = { id: string; name: string; branch?: string; upstream: boolean; ahead: number; behind: number; changed: number; added: number; removed: number; conflicts: number; error?: string };
+export type Done = { git?: GitRepo[]; gitDone?: { ok: boolean; message: string }; runs?: PhoneRun[]; preview?: string; shown?: Shown; page?: ChatUpdate; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
 
 export type Answer = { dismissed: true } | { selected: string[]; freeText?: string };

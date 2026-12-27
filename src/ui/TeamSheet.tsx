@@ -13,7 +13,7 @@ import { hueColour } from "../face";
 import { Face } from "./Face";
 import { AgentMark } from "./Marks";
 import { MateForm } from "./MateForm";
-import { Message } from "./Message";
+import { Timeline } from "./Timeline";
 import { Button } from "./parts";
 import { Composer } from "./Composer";
 import { Sheet } from "./Sheet";
@@ -58,6 +58,9 @@ function NoTeam() {
   );
 }
 
+// The two a teammate's chat takes on every agent; its skills stay on the computer.
+const MATE_COMMANDS = ["deep-dive", "brainstorm"];
+
 export function TeamSheet(props: { onClose: () => void; space?: string | null; project?: string; first?: string }) {
   const { c } = useTheme();
   const { ask, agents } = useSession();
@@ -85,11 +88,15 @@ export function TeamSheet(props: { onClose: () => void; space?: string | null; p
   }, [read]);
   // A reply comes as it is written.
   const working = chat?.working === true;
+  // Slower at rest, so a turn an automation or the computer starts still shows.
   useEffect(() => {
-    if (!open || !working) return;
-    const timer = setInterval(read, 2_000);
+    if (!open) return;
+    const timer = setInterval(read, working ? 2_000 : 8_000);
     return () => clearInterval(timer);
   }, [open, working, read]);
+  // The list follows new words only while the reader is at its end.
+  const atEnd = useRef(true);
+  const noShown = useCallback(() => Promise.resolve(null), []);
 
   const mate = team?.find((one) => one.id === open);
   const act = async (verb: "mateStop") => {
@@ -109,6 +116,7 @@ export function TeamSheet(props: { onClose: () => void; space?: string | null; p
     try {
       const done = await ask({ verb: "mateSay", mate: open, text: words, ...(photos ? { photos } : {}) });
       if (done.mate) setChat({ ...done.mate, working: true });
+      atEnd.current = true;
       return true;
     } catch (error) {
       setSaid(error instanceof NotDone && error.message ? t.notSent(error.message) : t.notSentUnknown);
@@ -146,10 +154,9 @@ export function TeamSheet(props: { onClose: () => void; space?: string | null; p
         </ScrollView>
       ) : (
         <View style={{ flex: 1 }}>
-          <ScrollView ref={list} onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })} contentContainerStyle={{ padding: space.xl, gap: space.lg, flexGrow: 1 }}>
+          <ScrollView ref={list} scrollEventThrottle={64} onScroll={({ nativeEvent: e }) => (atEnd.current = e.contentOffset.y + e.layoutMeasurement.height >= e.contentSize.height - 80)} onContentSizeChange={() => atEnd.current && list.current?.scrollToEnd({ animated: false })} contentContainerStyle={{ padding: space.xl, gap: space.lg, flexGrow: 1 }}>
             {!chat ? <ActivityIndicator color={c.text3} style={{ marginTop: space.xxl }} /> : chat.messages.length === 0 && mate ? <Intro mate={mate} /> : null}
-            {chat?.messages.map((message) => <Message key={message.id} message={message} />)}
-            {working ? <ActivityIndicator size="small" color={c.text3} style={{ alignSelf: "flex-start" }} /> : null}
+            {chat && chat.messages.length > 0 ? <Timeline nested messages={chat.messages} working={working} fetchShown={noShown} /> : working ? <ActivityIndicator size="small" color={c.text3} style={{ alignSelf: "flex-start" }} /> : null}
           </ScrollView>
           {said ? <Text accessibilityRole="alert" style={{ color: c.danger, fontSize: type.tiny, paddingHorizontal: space.xl, paddingBottom: space.sm }}>{said}</Text> : null}
           <Composer
@@ -158,7 +165,7 @@ export function TeamSheet(props: { onClose: () => void; space?: string | null; p
             placeholder={t.teamSay(mate?.name ?? "")}
             working={working}
             away={false}
-            commands={[]}
+            commands={MATE_COMMANDS}
             others={[]}
             tuning={mate && agents.some((one) => one.id === mate.agent) ? { agents, agent: mate.agent, model: mate.model || undefined, effort: mate.effort || undefined, pickAgent: false, noBoost: true } : undefined}
             onTune={(pick) => void ask({ verb: "mateTune", mate: open, ...(pick.agent ? { agent: pick.agent } : {}), ...(pick.model ? { model: pick.model } : {}), ...(pick.effort ? { effort: pick.effort } : {}) }).then((done) => done.team && setTeam(done.team), (error) => setSaid(error instanceof NotDone && error.message ? t.notSent(error.message) : t.notSentUnknown))}

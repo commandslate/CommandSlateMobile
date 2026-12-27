@@ -1,4 +1,4 @@
-import { Archive, ArrowDown, ChevronLeft, Ellipsis, FileDiff, Globe, Pencil } from "lucide-react-native";
+import { Archive, ArrowDown, ChevronLeft, Ellipsis, FileDiff, Pencil } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -8,6 +8,7 @@ import { useSession } from "../session";
 import { radius, space, TOUCH, type, useTheme } from "../theme";
 import { ApprovalCard, QuestionCard } from "../ui/Asks";
 import { GoalBar, LimitCard, Working, count, span } from "../ui/ChatParts";
+import { RunBar } from "../ui/RunBar";
 import { Timeline } from "../ui/Timeline";
 import { Composer } from "../ui/Composer";
 import { AgentMark } from "../ui/Marks";
@@ -16,7 +17,7 @@ import type { Act, PhoneTuning } from "../wire";
 import { words as t } from "../words";
 
 /** What can be done to the thread itself: a sheet from the foot of the screen, then a box for a new name or a yes to archiving. */
-function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () => void; onWebApps: () => void; onRename: (title: string) => void; onArchive: () => void }) {
+function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () => void; onRename: (title: string) => void; onArchive: () => void }) {
   const { c } = useTheme();
   const [step, setStep] = useState<"menu" | "rename" | "archive">("menu");
   const [title, setTitle] = useState(props.title);
@@ -34,7 +35,6 @@ function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () =
           {step === "menu" ? (
             <View>
               {row(t.seeChanges, <FileDiff size={18} color={c.text2} />, props.onChanges)}
-              {row(t.webApps, <Globe size={18} color={c.text2} />, props.onWebApps)}
               {row(t.rename, <Pencil size={18} color={c.text2} />, () => setStep("rename"))}
               {row(t.archive, <Archive size={18} color={c.danger} />, () => setStep("archive"), true)}
             </View>
@@ -63,7 +63,7 @@ function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () =
 }
 
 /** One thread: what was said, what waits on the operator, and a reply. */
-export function ChatScreen(props: { thread: string; onBack: () => void; onChanges: () => void; onWebApps: () => void }) {
+export function ChatScreen(props: { thread: string; onBack: () => void; onChanges: () => void }) {
   const { c } = useTheme();
   const { thread } = props;
   const session = useSession();
@@ -168,7 +168,6 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
           title={about?.title ?? ""}
           onClose={() => setMenu(false)}
           onChanges={() => (setMenu(false), props.onChanges())}
-          onWebApps={() => (setMenu(false), props.onWebApps())}
           onRename={(title) => (setMenu(false), void ask({ verb: "rename", thread, title }))}
           onArchive={() => (setMenu(false), void ask({ verb: "archive", thread }).then((done) => done && props.onBack()))}
         />
@@ -238,6 +237,7 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
             <Text style={{ color: c.text, fontSize: type.small, fontWeight: "600" }}>{t.jumpToLatest}</Text>
           </Pressable>
         ) : null}
+        <RunBar thread={props.thread} working={chat?.working ?? false} steps={chat?.messages.length ?? 0} />
         {chat?.goal && chat.goal.status !== "complete" ? <GoalBar goal={chat.goal} /> : null}
         {chat && !session.gone ? <Composer tuning={tuning ? { agents: session.agents.filter((one) => one.id === tuning.agent), agent: tuning.agent, model: tuning.model, effort: tuning.effort, boost: tuning.boost, pickAgent: false } : undefined} onTune={(pick) => void session.ask({ verb: "tune", thread, ...(pick.model ? { model: pick.model } : {}), ...(pick.effort ? { effort: pick.effort } : {}), ...(pick.boost === undefined ? {} : { boost: pick.boost }) }).then((done) => done.tuning && setTuning(done.tuning), (error) => setRefused(error instanceof NotDone && error.message ? t.notSent(error.message) : t.notSentUnknown))} thread={thread} working={chat.working} away={away} commands={chat.slashCommands ?? []} others={others} onPhoto={(data) => session.ask({ verb: "photo", data }).then((done) => done.photo ?? null, () => null)} onSend={(reply) => ask({ verb: "reply", thread, ...reply })} onStop={() => void ask({ verb: "stopTurn", thread })} /> : null}
       </KeyboardAvoidingView>

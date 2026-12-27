@@ -34,9 +34,8 @@ export function ProjectTile(props: { project: Pick<PhoneProject, "name" | "icon"
   const box = { width: size, height: size, borderRadius: props.round ?? Math.round(size * 0.28), overflow: "hidden", alignItems: "center", justifyContent: "center" } as const;
   if (project.icon) {
     const xml = svgOf(project.icon);
-    // A drawn mark is often one dark colour with nothing behind it: it stands on the project's own tint, as its letter would.
-    const tint = `hsl(${project.hue ?? 210}, 62%, 84%)`;
-    return <View style={{ ...box, backgroundColor: xml ? tint : undefined }}>{xml ? <SvgXml xml={xml} color={`hsl(${project.hue ?? 210}, 45%, 22%)`} width={size} height={size} /> : <Image source={{ uri: project.icon }} style={{ width: size, height: size }} />}</View>;
+    // The project's own logo, whole and untouched, as the desktop draws it.
+    return <View style={box}>{xml ? <SvgXml xml={xml} width={size} height={size} /> : <Image source={{ uri: project.icon }} resizeMode="contain" style={{ width: size, height: size }} />}</View>;
   }
   if (!project.name) {
     return (

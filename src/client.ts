@@ -160,12 +160,14 @@ export async function post<T>(computer: Computer, path: string, body: unknown): 
   const timeout = new AbortController();
   const timer = setTimeout(() => timeout.abort(), ASK_MS);
   try {
-    const answer = await open(computer, path, body, timeout.signal).catch(() => null);
+    // Why a computer was not reached is the one thing the screen cannot say; the log can.
+    const answer = await open(computer, path, body, timeout.signal).catch((error: unknown) => (console.warn("[link] not reached:", path, String(error)), null));
     if (!answer) throw new NotDone("offline");
     let text = "";
     try {
       for await (const part of answer.body) text += part;
-    } catch {
+    } catch (error) {
+      console.warn("[link] answer cut short:", path, String(error));
       throw new NotDone("offline");
     }
     let said: (T & { refused?: Refusal; why?: string }) | null = null;
@@ -174,7 +176,10 @@ export async function post<T>(computer: Computer, path: string, body: unknown): 
     } catch {
       // An answer with no JSON is not the computer's own.
     }
-    if (!said) throw new NotDone("offline");
+    if (!said) {
+      console.warn("[link] answer was not the computer's:", path, answer.status, text.length);
+      throw new NotDone("offline");
+    }
     if (answer.status < 200 || answer.status >= 300) throw new NotDone(said.refused ?? "failed", said.why);
     return { ...said, ...(answer.key ? { key: answer.key } : {}) };
   } finally {

@@ -1,0 +1,144 @@
+// Sample threads, for looking around with no computer paired. It answers
+// the same asks the real link does, from memory, and reaches nothing.
+import type { Link } from "./link";
+import type { Act, Chat, ChatMessage, News, PhoneThread } from "./wire";
+
+const MIN = 60_000;
+const ago = (minutes: number) => new Date(Date.now() - minutes * MIN).toISOString();
+
+let seq = 0;
+const say = (kind: ChatMessage["kind"], text: string, more: Partial<ChatMessage> = {}): ChatMessage => ({ id: `m${++seq}`, seq, kind, text, at: Date.now() - (100 - seq) * MIN, ...more });
+
+function sample(): { threads: PhoneThread[]; chats: Map<string, Chat> } {
+  const threads: PhoneThread[] = [
+    { id: "t1", title: "Fix the flaky login test", space: "storefront", waiting: "approval", working: true, at: ago(1) },
+    { id: "t2", title: "Add dark mode to the invoice page", space: "storefront", waiting: "question", working: true, at: ago(4) },
+    { id: "t3", title: "Upgrade the payments SDK", space: "billing-api", working: true, at: ago(2) },
+    { id: "t4", title: "Write release notes for 2.4", space: "", working: false, at: ago(55) },
+    { id: "t5", title: "Tidy the onboarding copy", space: "storefront", working: false, at: ago(60 * 26) },
+  ];
+  const chats = new Map<string, Chat>();
+  chats.set("t1", {
+    threadId: "t1",
+    working: true,
+    more: false,
+    messages: [
+      say("user", "The login test fails about one run in five on CI. Can you find out why and fix it?"),
+      say("thinking", "A test that fails some of the time usually waits on something it does not control: a timer, the network or the order things finish in."),
+      say("tool", "Read", { tool: "Read", detail: "tests/login.spec.ts", resolvedAt: Date.now(), result: "142 lines" }),
+      say("tool", "Search", { tool: "Grep", detail: "waitForTimeout", resolvedAt: Date.now(), result: "3 matches in 2 files" }),
+      say(
+        "assistant",
+        "Found it. The test waits a fixed **500 ms** for the session cookie, then reads it. On a slow CI machine the cookie lands later.\n\nThe fix:\n\n- wait for the `session` cookie itself, not for time to pass\n- drop the two other fixed waits in the same file\n\n```ts\nawait expect.poll(() => cookies.get(\"session\")).toBeDefined();\n```\n\nI'll run the test 30 times to check it holds.",
+      ),
+      say("tool", "Edit", { tool: "Edit", detail: "tests/login.spec.ts", resolvedAt: Date.now(), diff: "-  await page.waitForTimeout(500);\n+  await expect.poll(() => cookies.get(\"session\")).toBeDefined();" }),
+    ],
+    approvals: [{ requestId: "a1", tool: "Bash", input: { command: "npx playwright test tests/login.spec.ts --repeat-each=30", description: "Run the login test 30 times to check the fix holds" } }],
+  });
+  chats.set("t2", {
+    threadId: "t2",
+    working: true,
+    more: false,
+    messages: [
+      say("user", "Give the invoice page a dark mode that follows the rest of the app."),
+      say("assistant", "The page has its own colours written straight into the stylesheet, so it ignores the app's theme. Before I change it I need one decision from you."),
+    ],
+    question: {
+      requestId: "q1",
+      question: "The invoice PDF is made from the same page. Should the PDF go dark too?",
+      multi: false,
+      options: [
+        { label: "Keep the PDF light", description: "People print these. Only the on-screen page changes." },
+        { label: "Match the screen", description: "The PDF looks like whatever the person had open." },
+      ],
+      allowFreeText: true,
+    },
+  });
+  chats.set("t3", {
+    threadId: "t3",
+    working: true,
+    more: false,
+    messages: [
+      say("user", "Move us to version 9 of the payments SDK."),
+      say("assistant", "Version 9 renames three calls and drops one. I'm working through each place they are used."),
+      say("tool", "Run", { tool: "Bash", detail: "npm test -- payments" }),
+    ],
+  });
+  chats.set("t4", {
+    threadId: "t4",
+    working: false,
+    more: false,
+    messages: [
+      say("user", "Draft release notes for 2.4 from the merged pull requests."),
+      say("assistant", "## 2.4\n\n### New\n\n1. Invoices can be exported as CSV.\n2. Teams can set a default currency.\n\n### Fixed\n\n- Sign-in no longer loops on an expired link.\n- The orders table keeps its place when you go back.\n\nSay the word and I'll open the pull request."),
+    ],
+  });
+  chats.set("t5", { threadId: "t5", working: false, more: false, messages: [say("user", "Make the first-run screens shorter."), say("assistant", "Done. Three screens became one, and the copy is half the length.")] });
+  return { threads, chats };
+}
+
+/** A link to nothing: sample threads that answer, held in memory. */
+export function demoLink(): Link {
+  const { threads, chats } = sample();
+  const listeners = new Set<{ thread: string | null; tell: (news: News) => void }>();
+  const publish = (thread?: string) => {
+    for (const one of listeners) {
+      one.tell({ event: "threads", data: threads.map((t) => ({ ...t })) });
+      const chat = one.thread && (!thread || thread === one.thread) ? chats.get(one.thread) : undefined;
+      if (chat) one.tell({ event: "chat", data: { type: "threadChat", ...chat } });
+    }
+  };
+  const row = (id: string) => threads.find((t) => t.id === id)!;
+  const settle = (id: string, words: string) => {
+    setTimeout(() => {
+      const chat = chats.get(id);
+      if (!chat) return;
+      chats.set(id, { ...chat, working: false, messages: [...chat.messages, say("assistant", words)] });
+      Object.assign(row(id), { working: false, at: new Date().toISOString() });
+      publish(id);
+    }, 1_600);
+  };
+
+  return {
+    demo: true,
+    follow(thread, on) {
+      const mine = { thread, tell: on.news };
+      listeners.add(mine);
+      const start = setTimeout(() => {
+        on.state("online");
+        on.news({ event: "engine", data: { ready: true } });
+        on.news({ event: "threads", data: threads.map((t) => ({ ...t })) });
+        const chat = thread ? chats.get(thread) : undefined;
+        if (chat) on.news({ event: "chat", data: { type: "threadChat", ...chat } });
+        else if (thread) on.news({ event: "gone", data: { thread } });
+      }, 250);
+      return () => {
+        clearTimeout(start);
+        listeners.delete(mine);
+      };
+    },
+    async act(asked: Act) {
+      const chat = chats.get(asked.thread);
+      if (!chat) return {};
+      const at = new Date().toISOString();
+      if (asked.verb === "reply") {
+        chats.set(asked.thread, { ...chat, working: true, messages: [...chat.messages, say("user", asked.text)] });
+        Object.assign(row(asked.thread), { working: true, at });
+        settle(asked.thread, "These are sample threads, so nothing ran. On a paired computer your agent would pick this up from here.");
+      } else if (asked.verb === "stopTurn") {
+        chats.set(asked.thread, { ...chat, working: false, messages: [...chat.messages, say("error", "", { cancelled: true })] });
+        Object.assign(row(asked.thread), { working: false, waiting: undefined, at });
+      } else if (asked.verb === "approve") {
+        chats.set(asked.thread, { ...chat, approvals: undefined, messages: [...chat.messages, say("tool", "Run", { tool: "Bash", detail: asked.allow ? "30 passed" : "Denied", resolvedAt: Date.now(), resultIsError: !asked.allow })] });
+        Object.assign(row(asked.thread), { waiting: undefined, at });
+        settle(asked.thread, asked.allow ? "All 30 runs passed. The fix holds, and I've pushed it to the branch." : "Understood, I won't run it. Tell me how you'd like the fix checked.");
+      } else if (asked.verb === "answer") {
+        chats.set(asked.thread, { ...chat, question: undefined });
+        Object.assign(row(asked.thread), { waiting: undefined, at });
+        settle(asked.thread, "dismissed" in asked ? "I'll keep the PDF light: it is the safer of the two for printing." : "Thanks, I'll do it that way.");
+      }
+      publish(asked.thread);
+      return {};
+    },
+  };
+}

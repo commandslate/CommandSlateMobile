@@ -1,17 +1,17 @@
 {
   "expo": {
-    "name": "CommandSlateMobile",
-    "slug": "CommandSlateMobile",
-    "version": "1.0.0",
+    "name": "CommandSlate",
+    "slug": "commandslate-mobile",
+    "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#242424",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -20,6 +20,16 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "CommandSlate uses the camera to read the pairing code on your computer.",
+          "recordAudioAndroid": false
+        }
+      ]
+    ]
   }
 }

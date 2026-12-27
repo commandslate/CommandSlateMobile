@@ -1,24 +1,59 @@
 // The team: each teammate with how it stands, and its chat with the operator.
-import { ChevronRight, Square, Users } from "lucide-react-native";
+import { ChevronRight, Users } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 
 import { NotDone } from "../client";
 import { useSession } from "../session";
-import { radius, space, TOUCH, type, useTheme } from "../theme";
+import { space, TOUCH, type, useTheme } from "../theme";
 import { tap } from "../touch";
 import type { ChatMessage, Mate } from "../wire";
 import { words as t } from "../words";
+import { hueColour } from "../face";
+import { Face } from "./Face";
 import { AgentMark } from "./Marks";
 import { Message } from "./Message";
 import { Button } from "./parts";
+import { SayBox } from "./SayBox";
 import { Sheet } from "./Sheet";
 
-function Face(props: { mate: Mate; size: number }) {
-  const { mate, size } = props;
+const roleName = (mate: Mate) => (mate.role ? (t.teamRoles[mate.role]?.name ?? mate.role) : "");
+
+/** An empty chat: the teammate's face large on a glow of its own colour, its name, what its role is for and what it runs on. */
+function Intro(props: { mate: Mate }) {
+  const { c } = useTheme();
+  const { mate } = props;
+  const blurb = mate.role ? t.teamRoles[mate.role]?.blurb : "";
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, alignItems: "center", justifyContent: "center", backgroundColor: `hsl(${mate.hue}, 45%, 38%)` }}>
-      <Text style={{ color: "#fff", fontSize: size * 0.42, fontWeight: "700" }}>{mate.name.trim().charAt(0).toUpperCase()}</Text>
+    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: space.md, padding: space.xxl }}>
+      <View style={{ width: 168, height: 168, borderRadius: 84, alignItems: "center", justifyContent: "center", backgroundColor: `${hueColour(mate.hue)}22` }}>
+        <Face face={mate.face} hue={mate.hue} size={112} state={mate.state} />
+      </View>
+      <Text style={{ color: c.text, fontSize: type.headline, fontWeight: "700" }}>{mate.name}</Text>
+      {mate.role ? <Text style={{ color: hueColour(mate.hue), fontSize: type.small, fontWeight: "600" }}>{roleName(mate)}</Text> : null}
+      {blurb ? <Text style={{ color: c.text2, fontSize: type.base, lineHeight: 22, textAlign: "center" }}>{blurb}</Text> : null}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, height: 30, paddingHorizontal: space.lg, borderRadius: 15, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface }}>
+        <AgentMark id={mate.agent} size={14} />
+        <Text style={{ color: c.text2, fontSize: type.small, fontWeight: "600" }}>{mate.model ?? mate.agent}</Text>
+      </View>
+      <Text style={{ color: c.text3, fontSize: type.small, textAlign: "center" }}>{t.teamIntroHint}</Text>
+    </View>
+  );
+}
+
+/** No teammates yet: three faces, and what a team is for. */
+function NoTeam() {
+  const { c } = useTheme();
+  return (
+    <View style={{ alignItems: "center", gap: space.lg, padding: space.xxl, paddingTop: space.xxl * 2 }}>
+      <View style={{ flexDirection: "row", alignItems: "flex-end" }}>
+        <Face face={{ body: "ghost", tone: "vivid", eyes: "dot" }} hue={3} size={56} />
+        <Face face={{ body: "squircle", tone: "dark", eyes: "oval", top: "antenna", cheeks: "blush" }} hue={0} size={84} />
+        <Face face={{ body: "sphere", tone: "light", eyes: "arc", top: "sprout" }} hue={6} size={56} />
+      </View>
+      <Text style={{ color: c.text, fontSize: type.headline, fontWeight: "700", textAlign: "center" }}>{t.teamEmptyTitle}</Text>
+      <Text style={{ color: c.text2, fontSize: type.base, lineHeight: 22, textAlign: "center" }}>{t.teamEmptyBody}</Text>
+      <Text style={{ color: c.text3, fontSize: type.small, textAlign: "center" }}>{t.teamEmptyHow}</Text>
     </View>
   );
 }
@@ -72,20 +107,20 @@ export function TeamSheet(props: { onClose: () => void }) {
   };
 
   return (
-    <Sheet tall flush onClose={props.onClose} title={mate?.name ?? t.team} subtitle={mate ? mate.role || t.teamMate : undefined} lead={mate ? <Face mate={mate} size={24} /> : <Users size={18} color={c.text2} />} trail={open ? <Button kind="quiet" label={t.teamAll} onPress={() => setOpen(null)} /> : undefined}>
+    <Sheet tall flush onClose={props.onClose} title={mate?.name ?? t.team} subtitle={mate ? roleName(mate) || t.teamMate : undefined} lead={mate ? <Face face={mate.face} hue={mate.hue} size={30} state={mate.state} /> : <Users size={18} color={c.text2} />} trail={open ? <Button kind="quiet" label={t.teamAll} onPress={() => setOpen(null)} /> : undefined}>
       {!open ? (
         <ScrollView>
           {failed ? <Text style={{ color: c.text3, fontSize: type.small, textAlign: "center", margin: space.xxl }}>{t.teamFailed}</Text> : !team ? <ActivityIndicator color={c.text3} style={{ marginTop: space.xxl }} /> : null}
-          {team && team.length === 0 ? <Text style={{ color: c.text3, fontSize: type.small, textAlign: "center", margin: space.xxl, lineHeight: 20 }}>{t.teamEmpty}</Text> : null}
+          {team && team.length === 0 ? <NoTeam /> : null}
           {(team ?? []).map((one) => (
             <Pressable key={one.id} accessibilityRole="button" onPress={() => (tap(), setOpen(one.id))} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.lg, minHeight: TOUCH + 16, paddingHorizontal: space.xl, backgroundColor: pressed ? c.raised : "transparent", borderBottomWidth: 1, borderBottomColor: c.border })}>
-              <Face mate={one} size={34} />
+              <Face face={one.face} hue={one.hue} size={46} state={one.state} />
               <View style={{ flex: 1, gap: 2 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
                   <Text numberOfLines={1} style={{ flexShrink: 1, color: c.text, fontSize: type.base, fontWeight: "600" }}>{one.name}</Text>
                   <AgentMark id={one.agent} size={13} />
                 </View>
-                <Text numberOfLines={1} style={{ color: one.state === "needsYou" ? c.warning : one.state === "error" ? c.danger : c.text3, fontSize: type.tiny }}>{[t.teamState[one.state], one.caption || one.role, one.space].filter(Boolean).join("  ·  ")}</Text>
+                <Text numberOfLines={1} style={{ color: one.state === "needsYou" ? c.warning : one.state === "error" ? c.danger : c.text3, fontSize: type.tiny }}>{[t.teamState[one.state], one.caption || roleName(one), one.space].filter(Boolean).join("  ·  ")}</Text>
               </View>
               {one.state === "working" ? <ActivityIndicator size="small" color={c.warning} /> : <ChevronRight size={16} color={c.textOff} />}
             </Pressable>
@@ -94,21 +129,12 @@ export function TeamSheet(props: { onClose: () => void }) {
       ) : (
         <View style={{ flex: 1 }}>
           <ScrollView ref={list} onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })} contentContainerStyle={{ padding: space.xl, gap: space.lg, flexGrow: 1 }}>
-            {!chat ? <ActivityIndicator color={c.text3} style={{ marginTop: space.xxl }} /> : chat.messages.length === 0 ? <Text style={{ color: c.text3, fontSize: type.small, textAlign: "center", marginTop: space.xxl, lineHeight: 20 }}>{t.teamNoChat}</Text> : null}
+            {!chat ? <ActivityIndicator color={c.text3} style={{ marginTop: space.xxl }} /> : chat.messages.length === 0 && mate ? <Intro mate={mate} /> : null}
             {chat?.messages.map((message) => <Message key={message.id} message={message} />)}
             {working ? <ActivityIndicator size="small" color={c.text3} style={{ alignSelf: "flex-start" }} /> : null}
           </ScrollView>
           {said ? <Text accessibilityRole="alert" style={{ color: c.danger, fontSize: type.tiny, paddingHorizontal: space.xl, paddingBottom: space.sm }}>{said}</Text> : null}
-          <View style={{ flexDirection: "row", alignItems: "flex-end", gap: space.md, padding: space.lg, borderTopWidth: 1, borderTopColor: c.border }}>
-            <TextInput multiline value={text} onChangeText={setText} placeholder={t.teamSay(mate?.name ?? "")} placeholderTextColor={c.textOff} accessibilityLabel={t.teamSay(mate?.name ?? "")} style={{ flex: 1, maxHeight: 120, minHeight: TOUCH, color: c.text, fontSize: type.base, paddingHorizontal: space.lg, paddingVertical: space.md, borderRadius: radius.xl, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface }} />
-            {working ? (
-              <Pressable accessibilityRole="button" accessibilityLabel={t.teamStop} disabled={sending} onPress={() => (tap(), void act("mateStop"))} style={{ width: TOUCH, height: TOUCH, borderRadius: TOUCH / 2, alignItems: "center", justifyContent: "center", backgroundColor: c.raised }}>
-                <Square size={14} color={c.text} fill={c.text} />
-              </Pressable>
-            ) : (
-              <Button label={t.send} disabled={!text.trim() || sending} onPress={() => void act("mateSay")} />
-            )}
-          </View>
+          <SayBox value={text} onChange={setText} placeholder={t.teamSay(mate?.name ?? "")} busy={sending} working={working} onSend={() => void act("mateSay")} onStop={() => void act("mateStop")} />
         </View>
       )}
     </Sheet>

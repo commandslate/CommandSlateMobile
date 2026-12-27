@@ -2,7 +2,7 @@
 // conversation, which the thread's agent never sees.
 import { ChevronRight, MessagesSquare, Plus } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 
 import { NotDone } from "../client";
 import { useSession } from "../session";
@@ -12,6 +12,7 @@ import type { SideChat } from "../wire";
 import { words as t } from "../words";
 import { Markdown } from "./Markdown";
 import { Button } from "./parts";
+import { SayBox } from "./SayBox";
 import { Sheet } from "./Sheet";
 
 export function SidesSheet(props: { thread: string; latest?: boolean; onClose: () => void }) {
@@ -105,10 +106,7 @@ export function SidesSheet(props: { thread: string; latest?: boolean; onClose: (
             ))}
           </ScrollView>
           {said ? <Text accessibilityRole="alert" style={{ color: c.danger, fontSize: type.tiny, paddingHorizontal: space.xl, paddingBottom: space.sm }}>{said}</Text> : null}
-          <View style={{ flexDirection: "row", alignItems: "flex-end", gap: space.md, padding: space.lg, borderTopWidth: 1, borderTopColor: c.border }}>
-            <TextInput multiline value={text} onChangeText={setText} placeholder={t.sideAsk} placeholderTextColor={c.textOff} accessibilityLabel={t.sideAsk} style={{ flex: 1, maxHeight: 120, minHeight: TOUCH, color: c.text, fontSize: type.base, borderRadius: radius.xl, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, paddingHorizontal: space.lg, paddingVertical: space.md }} />
-            <Button label={t.send} disabled={!text.trim() || sending || !!chat?.exchanges.some((one) => one.state === "running")} onPress={() => void send()} />
-          </View>
+          <SayBox value={text} onChange={setText} placeholder={t.sideAsk} busy={sending || !!chat?.exchanges.some((one) => one.state === "running")} onSend={() => void send()} />
         </View>
       )}
     </Sheet>

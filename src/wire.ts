@@ -16,6 +16,9 @@ export type PhoneThread = {
   note?: string;
   working: boolean;
   pinned?: true;
+  away?: "snoozed" | "tidied";
+  until?: number;
+  group?: string;
   /** The thread it is a sub-thread of. */
   parent?: string;
   /** ISO 8601. */
@@ -232,6 +235,11 @@ export type Act =
   | { verb: "term"; thread: string; term: string }
   | { verb: "termOpen"; thread: string }
   | { verb: "retitle"; thread: string }
+  | { verb: "snooze"; thread: string; hours: 0 | 1 | 3 | 24 | 72 | 168 }
+  | { verb: "tidy"; thread: string; tidied: boolean }
+  | { verb: "groups"; thread: string }
+  | { verb: "group"; thread: string; group?: string }
+  | { verb: "insights" }
   | { verb: "team" }
   | { verb: "mate"; mate: string }
   | { verb: "mateSay"; mate: string; text: string }
@@ -270,10 +278,13 @@ export type FileEntry = { name: string; dir: boolean; size?: number };
 export type PhoneFile = { kind: "text"; text: string; version: string } | { kind: "refused"; why: string };
 /** How one project's agents work, as the computer's settings hold it. */
 export type SpacePrefs = { access: "full" | "ask"; away: "wait" | "allow"; questions: boolean; diffBase: "remote" | "local"; agent: string | null };
-export type Mate = { id: string; name: string; role?: string; hue: number; agent: string; space: string; state: "needsYou" | "error" | "newReply" | "working" | "idle" | "asleep"; caption?: string };
+export type Spend = { turns: number; tokens: number; cost: number | null };
+export type Insights = { total: Spend; models: (Spend & { model: string })[]; days: (Spend & { day: string })[]; threads: (Spend & { title: string; space: string })[] };
+export type Group = { id: string; name: string; on: boolean };
+export type Mate = { face?: Record<string, string | number>; activity?: string; model?: string; id: string; name: string; role?: string; hue: number; agent: string; space: string; state: "needsYou" | "error" | "newReply" | "working" | "idle" | "asleep"; caption?: string };
 export type Archived = { id: string; title: string; space: string; at: string };
 export type Hit = { thread: string; title: string; space: string; mine: boolean; at: number; text: string; start: number; end: number };
 export type Usage = { agent: string; name: string; known: boolean; percent?: number; window?: string; reset?: string; windows: { label: string; percent: number; reset?: string }[] };
-export type Done = { team?: Mate[]; mate?: { working: boolean; messages: ChatMessage[] }; archived?: Archived[]; hits?: Hit[]; more?: boolean; usage?: Usage[]; prefs?: { space?: SpacePrefs }; opened?: string; prs?: Requests[]; sides?: SideChat[]; terms?: Term[]; term?: { text: string; running: boolean }; checks?: Checks[]; folder?: { entries: FileEntry[]; cut: boolean }; file?: PhoneFile; saved?: { ok: true; version: string } | { ok: false; why: string }; git?: GitRepo[]; gitDone?: { ok: boolean; message: string }; runs?: PhoneRun[]; preview?: string; shown?: Shown; page?: ChatUpdate; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
+export type Done = { groups?: Group[]; insights?: Insights; team?: Mate[]; mate?: { working: boolean; messages: ChatMessage[] }; archived?: Archived[]; hits?: Hit[]; more?: boolean; usage?: Usage[]; prefs?: { space?: SpacePrefs }; opened?: string; prs?: Requests[]; sides?: SideChat[]; terms?: Term[]; term?: { text: string; running: boolean }; checks?: Checks[]; folder?: { entries: FileEntry[]; cut: boolean }; file?: PhoneFile; saved?: { ok: true; version: string } | { ok: false; why: string }; git?: GitRepo[]; gitDone?: { ok: boolean; message: string }; runs?: PhoneRun[]; preview?: string; shown?: Shown; page?: ChatUpdate; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
 
 export type Answer = { dismissed: true } | { selected: string[]; freeText?: string };

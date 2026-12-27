@@ -1,6 +1,6 @@
-import { Archive, ArrowDown, ChevronLeft, ChevronRight, Ellipsis, Folder, GitBranch, GitPullRequest, MessagesSquare, Pin, PinOff, Sparkles, SquareTerminal, Workflow, FileDiff, Pencil } from "lucide-react-native";
+import { Archive, ArrowDown, ChevronLeft, ChevronRight, Ellipsis, Folder, GitBranch, GitPullRequest, MessagesSquare, Pin, PinOff, Sparkles, AlarmClock, AlarmClockOff, Check, FolderTree, Inbox, X, SquareTerminal, Workflow, FileDiff, Pencil } from "lucide-react-native";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentRef } from "react";
-import { Animated, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Animated, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { NotDone } from "../client";
@@ -20,17 +20,40 @@ import { Timeline } from "../ui/Timeline";
 import { Composer } from "../ui/Composer";
 import { AgentMark } from "../ui/Marks";
 import { Banner, Button, Mark, Skeleton } from "../ui/parts";
-import type { Act, Chat, PhoneTuning } from "../wire";
+import type { Act, Group, Chat, PhoneTuning } from "../wire";
 import { words as t } from "../words";
 
 /** What can be done to the thread itself: a sheet from the foot of the screen, then a box for a new name or a yes to archiving. */
-function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () => void; onGit: () => void; onFiles: () => void; onChecks: () => void; onPrs: () => void; onSides: () => void; onTerms: () => void; onRetitle: () => void; pinned: boolean; onPin: () => void; onRename: (title: string) => void; onArchive: () => void }) {
+function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () => void; onGit: () => void; onFiles: () => void; onChecks: () => void; onPrs: () => void; onSides: () => void; onTerms: () => void; onRetitle: () => void; pinned: boolean; onPin: () => void; thread: string; away?: "snoozed" | "tidied"; onRename: (title: string) => void; onArchive: () => void }) {
   const { c } = useTheme();
-  const [step, setStep] = useState<"menu" | "rename" | "archive">("menu");
+  const [step, setStep] = useState<"menu" | "rename" | "archive" | "snooze" | "group">("menu");
+  const { ask } = useSession();
+  const [groups, setGroups] = useState<Group[] | null>(null);
+  const put = (act: Act) => void ask(act).then(props.onClose, props.onClose);
+  useEffect(() => {
+    if (step === "group") ask({ verb: "groups", thread: props.thread }).then((done) => setGroups(done.groups ?? []), () => setGroups([]));
+  }, [step, ask, props.thread]);
   const [title, setTitle] = useState(props.title);
   return (
-    <Sheet onClose={props.onClose} title={step === "rename" ? t.renameTitle : step === "archive" ? t.archive : props.title || t.untitled}>
-      {step === "menu" ? (
+    <Sheet onClose={props.onClose} title={step === "rename" ? t.renameTitle : step === "archive" ? t.archive : step === "snooze" ? t.snooze : step === "group" ? t.groupMove : props.title || t.untitled}>
+      {step === "snooze" ? (
+        <SheetGroup>
+          {props.away === "snoozed" ? <SheetRow first icon={<AlarmClockOff size={17} color={c.text2} />} label={t.snoozeWake} onPress={() => put({ verb: "snooze", thread: props.thread, hours: 0 })} /> : null}
+          {([1, 3, 24, 72, 168] as const).map((hours, index) => (
+            <SheetRow key={hours} first={index === 0 && props.away !== "snoozed"} icon={<AlarmClock size={17} color={c.text2} />} label={t.snoozeFor[hours]!} onPress={() => put({ verb: "snooze", thread: props.thread, hours })} />
+          ))}
+        </SheetGroup>
+      ) : step === "group" ? (
+        !groups ? <ActivityIndicator color={c.text3} style={{ padding: space.xxl }} /> : groups.length === 0 ? <Text style={{ color: c.text3, fontSize: type.base, lineHeight: 22, textAlign: "center", padding: space.xl }}>{t.groupsEmpty}</Text> : (
+          <SheetGroup>
+            {groups.map((one, index) => (
+              <SheetRow key={one.id} first={index === 0} icon={<FolderTree size={17} color={c.text2} />} label={one.name} end={one.on ? <Check size={16} color={c.accent} /> : undefined} onPress={() => put({ verb: "group", thread: props.thread, group: one.id })} />
+            ))}
+            {groups.some((one) => one.on) ? <SheetRow icon={<X size={17} color={c.text2} />} label={t.groupNone} onPress={() => put({ verb: "group", thread: props.thread })} /> : null}
+          </SheetGroup>
+        )
+      ) : step === "menu" ? (
+        <ScrollView style={{ flexGrow: 0 }} showsVerticalScrollIndicator={false}>
         <SheetGroup>
           <SheetRow first icon={<FileDiff size={17} color={c.text2} />} label={t.seeChanges} detail={t.seeChangesAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onChanges} />
           <SheetRow icon={<Folder size={17} color={c.text2} />} label={t.files} detail={t.filesAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onFiles} />
@@ -42,8 +65,12 @@ function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () =
           <SheetRow icon={<GitPullRequest size={17} color={c.text2} />} label={t.prs} detail={t.prsAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onPrs} />
           <SheetRow icon={<SquareTerminal size={17} color={c.text2} />} label={t.terms} detail={t.termsAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onTerms} />
           <SheetRow icon={<MessagesSquare size={17} color={c.text2} />} label={t.sides} detail={t.sidesAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onSides} />
+          <SheetRow icon={<AlarmClock size={17} color={c.text2} />} label={t.snooze} detail={t.snoozeAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={() => setStep("snooze")} />
+          <SheetRow icon={<Inbox size={17} color={c.text2} />} label={props.away === "tidied" ? t.tidyBack : t.tidy} detail={props.away === "tidied" ? undefined : t.tidyAbout} onPress={() => put({ verb: "tidy", thread: props.thread, tidied: props.away !== "tidied" })} />
+          <SheetRow icon={<FolderTree size={17} color={c.text2} />} label={t.groupMove} end={<ChevronRight size={16} color={c.textOff} />} onPress={() => setStep("group")} />
           <SheetRow danger icon={<Archive size={17} color={c.danger} />} label={t.archive} detail={t.archiveAbout} onPress={() => setStep("archive")} />
         </SheetGroup>
+        </ScrollView>
       ) : step === "rename" ? (
         <View style={{ gap: space.lg }}>
           <TextInput autoFocus value={title} onChangeText={setTitle} maxLength={200} accessibilityLabel={t.renameTitle} returnKeyType="done" onSubmitEditing={() => title.trim() && props.onRename(title.trim())} style={{ minHeight: TOUCH + 6, color: c.text, fontSize: type.base, backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderStrong, borderRadius: 14, paddingHorizontal: space.xl }} />
@@ -207,6 +234,8 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
           onTerms={() => (setMenu(false), setPanel("terms"))}
           onRetitle={() => (setMenu(false), void ask({ verb: "retitle", thread }))}
           pinned={about?.pinned === true}
+          thread={thread}
+          away={about?.away}
           onPin={() => (setMenu(false), void ask({ verb: "pin", thread, pinned: about?.pinned !== true }))}
           onRename={(title) => (setMenu(false), void ask({ verb: "rename", thread, title }))}
           onArchive={() => (setMenu(false), void ask({ verb: "archive", thread }).then((done) => done && props.onBack()))}

@@ -6,7 +6,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 
 import { useSession } from "../session";
 import { radius, space, TOUCH, type, useTheme } from "../theme";
 import { tap } from "../touch";
-import type { Archived, Hit, Usage } from "../wire";
+import type { Archived, Hit, Insights, Spend, Usage } from "../wire";
 import { words as t } from "../words";
 import { AgentMark } from "./Marks";
 import { Sheet, SheetGroup } from "./Sheet";
@@ -140,5 +140,53 @@ export function UsageLines() {
         );
       })}
     </>
+  );
+}
+
+const money = (cost: number | null) => (cost === null ? t.spendNoCost : `$${cost.toFixed(2)}`);
+const count = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1_000 ? `${Math.round(n / 1_000)}k` : String(n));
+
+/** What the threads have cost: in all, a bar a day, then by model and by thread. */
+export function InsightsSheet(props: { onClose: () => void }) {
+  const { c } = useTheme();
+  const { ask } = useSession();
+  const [all, setAll] = useState<Insights | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    ask({ verb: "insights" }).then((done) => (done.insights ? setAll(done.insights) : setFailed(true)), () => setFailed(true));
+  }, [ask]);
+  const top = Math.max(1, ...(all?.days ?? []).map((day) => day.tokens));
+  const line = (key: string, name: string, spend: Spend, note?: string) => (
+    <View key={key} style={{ flexDirection: "row", alignItems: "center", gap: space.lg, minHeight: TOUCH + 4, paddingHorizontal: space.lg, borderTopWidth: 1, borderTopColor: c.border }}>
+      <View style={{ flex: 1, gap: 1 }}>
+        <Text numberOfLines={1} style={{ color: c.text, fontSize: type.small, fontWeight: "500" }}>{name}</Text>
+        <Text numberOfLines={1} style={{ color: c.text3, fontSize: type.tiny }}>{[note, t.spendTurns(spend.turns), t.spendTokens(count(spend.tokens))].filter(Boolean).join("  ·  ")}</Text>
+      </View>
+      <Text style={{ color: c.text2, fontSize: type.small, fontWeight: "600" }}>{money(spend.cost)}</Text>
+    </View>
+  );
+  const head = (words: string) => <Text style={{ color: c.textOff, fontSize: type.tiny, fontWeight: "700", letterSpacing: 0.6, textTransform: "uppercase", paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.md }}>{words}</Text>;
+  return (
+    <Sheet tall onClose={props.onClose} title={t.spend}>
+      {failed ? <Quiet words={t.spendFailed} /> : !all ? <ActivityIndicator color={c.text3} style={{ padding: space.xxl }} /> : all.total.turns === 0 ? <Quiet words={t.spendNone} /> : (
+        <ScrollView contentContainerStyle={{ gap: space.xl, paddingBottom: space.xxl }}>
+          <View style={{ flexDirection: "row", gap: space.md }}>
+            {[[money(all.total.cost), t.spendCost], [count(all.total.tokens), t.spendTokensHead], [String(all.total.turns), t.spendTurnsHead]].map(([value, label]) => (
+              <View key={label} style={{ flex: 1, gap: 2, padding: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface }}>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: c.text, fontSize: type.headline, fontWeight: "600" }}>{value}</Text>
+                <Text style={{ color: c.text3, fontSize: type.tiny }}>{label}</Text>
+              </View>
+            ))}
+          </View>
+          {all.days.length > 1 ? (
+            <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 4, height: 72, padding: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface }}>
+              {all.days.map((day) => <View key={day.day} accessibilityLabel={`${day.day}: ${t.spendTokens(count(day.tokens))}`} style={{ flex: 1, height: `${Math.max(4, Math.round((day.tokens / top) * 100))}%`, borderRadius: 3, backgroundColor: c.accent }} />)}
+            </View>
+          ) : null}
+          {all.models.length > 0 ? <SheetGroup>{head(t.spendByModel)}{all.models.map((one) => line(one.model, one.model, one))}</SheetGroup> : null}
+          {all.threads.length > 0 ? <SheetGroup>{head(t.spendByThread)}{all.threads.map((one, index) => line(`${index}`, one.title || t.untitled, one, one.space || undefined))}</SheetGroup> : null}
+        </ScrollView>
+      )}
+    </Sheet>
   );
 }

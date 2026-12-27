@@ -1,4 +1,4 @@
-import { Archive, Check, ChevronRight, LogOut } from "lucide-react-native";
+import { Archive, BarChart3, Check, ChevronRight, LogOut } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Alert, Platform, Pressable, ScrollView, Switch, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -9,7 +9,7 @@ import type { Computer } from "../client";
 import { useSession } from "../session";
 import { setLook, space, TOUCH, type, useLook, useTheme, type Look } from "../theme";
 import { AgentMark, ProjectTile } from "../ui/Marks";
-import { ArchiveSheet, UsageLines } from "../ui/MoreSheets";
+import { ArchiveSheet, InsightsSheet, UsageLines } from "../ui/MoreSheets";
 import { Banner } from "../ui/parts";
 import { TAB_BAR_SPACE, TabBar, type Tab } from "../ui/TabBar";
 import type { Act, SpacePrefs } from "../wire";
@@ -60,6 +60,7 @@ export function SettingsScreen(props: { computer: Computer | null; onTab: (tab: 
   const [prefs, setPrefs] = useState<SpacePrefs | null>(null);
   const [prefRefused, setPrefRefused] = useState(false);
   const [archive, setArchive] = useState(false);
+  const [spend, setSpend] = useState(false);
   const via = space1?.thread;
   useEffect(() => {
     setPrefs(null);
@@ -120,6 +121,7 @@ export function SettingsScreen(props: { computer: Computer | null; onTab: (tab: 
 
         <Group title={t.threads}>
           <Line first icon={<Archive size={18} color={c.text2} />} title={t.archiveList} value={t.archiveListAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={() => setArchive(true)} />
+          <Line icon={<BarChart3 size={18} color={c.text2} />} title={t.spend} value={t.spendAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={() => setSpend(true)} />
         </Group>
 
         <Group title={t.setUsage}>
@@ -160,6 +162,7 @@ export function SettingsScreen(props: { computer: Computer | null; onTab: (tab: 
           <Line first title={t.appName} value={`${t.setVersion} ${version}`} />
         </Group>
       </ScrollView>
+      {spend ? <InsightsSheet onClose={() => setSpend(false)} /> : null}
       {archive ? <ArchiveSheet onClose={() => setArchive(false)} /> : null}
       <TabBar at="settings" waiting={waiting} canNew={projects.length > 0} onTab={props.onTab} onNew={props.onNew} />
     </SafeAreaView>

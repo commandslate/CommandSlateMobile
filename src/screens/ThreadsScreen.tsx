@@ -7,8 +7,10 @@ import { span } from "../ui/ChatParts";
 import { AgentMark, ProjectTile } from "../ui/Marks";
 import { TAB_BAR_SPACE, TabBar, type Tab } from "../ui/TabBar";
 import { useSession } from "../session";
+import { tap } from "../touch";
 import { SearchSheet } from "../ui/MoreSheets";
 import { TeamSheet } from "../ui/TeamSheet";
+import { ThreadActions } from "../ui/ThreadActions";
 import { mono, radius, space, TOUCH, type, useTheme } from "../theme";
 import { Banner, Mark, Skeleton } from "../ui/parts";
 import type { PhoneThread, RowPart, Rows } from "../wire";
@@ -45,6 +47,7 @@ function Part(props: { part: RowPart; thread: PhoneThread; now: number }): React
           {thread.pinned ? <Pin size={12} color={c.text3} /> : null}
           {thread.pinned ? " " : ""}
           {thread.title || t.untitled}
+          {thread.group ? <Text style={{ color: c.textOff, fontWeight: "400" }}>{`  ${thread.group}`}</Text> : null}
         </Text>
       );
     case "provider":
@@ -116,7 +119,7 @@ function Part(props: { part: RowPart; thread: PhoneThread; now: number }): React
 }
 
 /** A thread's row, laid out as the computer's Settings > Sidebar > Thread rows has it: its lines, its density and its background. */
-function Row(props: { thread: PhoneThread; rows: Rows; now: number; inProject: boolean; depth: number; onOpen: () => void }) {
+function Row(props: { thread: PhoneThread; rows: Rows; now: number; inProject: boolean; depth: number; onOpen: () => void; onHold: () => void }) {
   const { c } = useTheme();
   const { thread, rows } = props;
   const kind = thread.row?.state?.kind;
@@ -131,6 +134,8 @@ function Row(props: { thread: PhoneThread; rows: Rows; now: number; inProject: b
     <Pressable
       accessibilityRole="button"
       onPress={props.onOpen}
+      onLongPress={() => (tap(), props.onHold())}
+      delayLongPress={320}
       style={({ pressed }) => ({
         gap: rows.density === "compact" ? 2 : 4,
         paddingVertical: PAD[rows.density],
@@ -179,6 +184,8 @@ type Part = { key: string; title: string; project: boolean; id?: string; count: 
 export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: (project?: string) => void; onTab: (tab: Tab) => void }) {
   const { c } = useTheme();
   const { threads, projects, rows, offline, engine, demo } = useSession();
+  const [held, setHeld] = useState<string | null>(null);
+  const heldThread = held ? threads?.find((one) => one.id === held) : undefined;
   const [now] = useState(Date.now);
   const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
   /** The project the rail shows alone; null for every thread. */
@@ -198,10 +205,13 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
   const sections = useMemo(() => {
     depths.clear();
     const all = (threads ?? []).filter((one) => shown === null || one.space === shown).filter((one) => !sought || one.title.toLowerCase().includes(sought) || one.space.toLowerCase().includes(sought));
+    // Put away, for a time or until something moves: out of the lists, in a part of their own.
+    const away = all.filter((one) => one.away && !one.waiting);
+    const all2 = all.filter((one) => !away.includes(one));
     const waiting = all.filter((one) => one.waiting);
     // The list comes newest first, so a project is placed by its newest thread.
     const byName = new Map<string, PhoneThread[]>();
-    for (const one of all) byName.set(one.space, [...(byName.get(one.space) ?? []), one]);
+    for (const one of all2) byName.set(one.space, [...(byName.get(one.space) ?? []), one]);
     // Each sub-thread follows the thread it works for.
     for (const [name, its] of byName) {
       const ids = new Set(its.map((one) => one.id));
@@ -215,6 +225,8 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
       const key = `project:${name}`;
       parts.push({ key, title: name || t.noProject, project: true, id: projects.find((one) => one.name === name)?.id, count: its.length, data: shut.has(key) ? [] : its });
     }
+    // Shut until asked for: these are the ones set aside.
+    if (away.length > 0) parts.push({ key: "away", title: t.putAway, project: false, count: away.length, data: shut.has("away") ? away : [] });
     return parts;
   }, [threads, projects, shut, sought, shown]);
   const toggle = (key: string) =>
@@ -301,10 +313,11 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
             <Text style={{ color: c.warning, fontSize: type.small, fontWeight: "600", paddingTop: space.xl + 2, paddingBottom: space.md, paddingHorizontal: space.sm }}>{section.title}</Text>
           )
         }
-        renderItem={({ item, section }) => <Row thread={item} rows={rows} now={now} inProject={section.project || shown !== null} depth={section.project ? (depths.get(item.id) ?? 0) : 0} onOpen={() => props.onOpen(item.id)} />}
+        renderItem={({ item, section }) => <Row thread={item} rows={rows} now={now} inProject={section.project || shown !== null} depth={section.project ? (depths.get(item.id) ?? 0) : 0} onOpen={() => props.onOpen(item.id)} onHold={() => setHeld(item.id)} />}
       />
       </View>
       {said !== null ? <SearchSheet first={said} onOpen={(thread) => (setSaid(null), props.onOpen(thread))} onClose={() => setSaid(null)} /> : null}
+      {heldThread ? <ThreadActions thread={heldThread} onClose={() => setHeld(null)} /> : null}
       {team ? <TeamSheet onClose={() => setTeam(false)} /> : null}
       <TabBar at="threads" waiting={(threads ?? []).filter((one) => one.waiting).length} canNew={projects.length > 0} onTab={props.onTab} onNew={() => props.onNew(projects.find((one) => one.name === shown)?.id)} />
     </SafeAreaView>

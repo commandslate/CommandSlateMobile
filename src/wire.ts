@@ -219,7 +219,7 @@ export type Act =
   | { verb: "approve"; thread: string; requestId: string; allow: boolean }
   | ({ verb: "start"; project: string } & Start)
   | { verb: "tuning"; thread: string }
-  | { verb: "tune"; thread: string; model?: string; effort?: string; boost?: boolean }
+  | { verb: "tune"; thread: string; agent?: string; model?: string; effort?: string; boost?: boolean }
   | { verb: "rename"; thread: string; title: string }
   | { verb: "archive"; thread: string }
   | { verb: "changes"; thread: string }

@@ -7,7 +7,9 @@ import { NotDone } from "../client";
 import { useSession } from "../session";
 import { space, TOUCH, type, useTheme } from "../theme";
 import { tap } from "../touch";
-import type { ChatMessage, Mate } from "../wire";
+import type { Act, Mate, MateChat } from "../wire";
+import { ApprovalCard } from "./Asks";
+import { ProposalCard } from "./ProposalCard";
 import { words as t } from "../words";
 import { hueColour } from "../face";
 import { Face } from "./Face";
@@ -71,7 +73,7 @@ export function TeamSheet(props: { onClose: () => void; space?: string | null; p
   const [form, setForm] = useState<"new" | "edit" | null>(null);
   // In a project, its own team alone.
   const mine = team && props.space != null ? team.filter((one) => one.space === props.space) : team;
-  const [chat, setChat] = useState<{ working: boolean; messages: ChatMessage[] } | null>(null);
+  const [chat, setChat] = useState<MateChat | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const list = useRef<ComponentRef<typeof ScrollView>>(null);
 
@@ -107,6 +109,18 @@ export function TeamSheet(props: { onClose: () => void; space?: string | null; p
       if (done.mate) setChat(done.mate);
     } catch (error) {
       setSaid(error instanceof NotDone && error.message ? t.notSent(error.message) : t.notSentUnknown);
+    }
+  };
+  /** An answer to what the chat waits on; the chat it leaves replaces the one shown. */
+  const put = async (asked: Extract<Act, { verb: "mateApprove" | "mateProposal" }>): Promise<boolean> => {
+    setSaid(null);
+    try {
+      const done = await ask(asked);
+      if (done.mate) setChat(done.mate);
+      return true;
+    } catch (error) {
+      setSaid(error instanceof NotDone && error.message ? t.notSent(error.message) : t.notSentUnknown);
+      return false;
     }
   };
   /** Sends words, with any pictures, as the operator's turn; false keeps the draft. */
@@ -156,8 +170,15 @@ export function TeamSheet(props: { onClose: () => void; space?: string | null; p
         <View style={{ flex: 1 }}>
           <ScrollView ref={list} scrollEventThrottle={64} onScroll={({ nativeEvent: e }) => (atEnd.current = e.contentOffset.y + e.layoutMeasurement.height >= e.contentSize.height - 80)} onContentSizeChange={() => atEnd.current && list.current?.scrollToEnd({ animated: false })} contentContainerStyle={{ padding: space.xl, gap: space.lg, flexGrow: 1 }}>
             {!chat ? <ActivityIndicator color={c.text3} style={{ marginTop: space.xxl }} /> : chat.messages.length === 0 && mate ? <Intro mate={mate} /> : null}
-            {chat && chat.messages.length > 0 ? <Timeline nested messages={chat.messages} working={working} fetchShown={noShown} /> : working ? <ActivityIndicator size="small" color={c.text3} style={{ alignSelf: "flex-start" }} /> : null}
+            {chat && chat.messages.length > 0 ? <Timeline nested messages={chat.messages} working={working} workflowRuns={chat.workflowRuns} fetchShown={noShown} /> : working ? <ActivityIndicator size="small" color={c.text3} style={{ alignSelf: "flex-start" }} /> : null}
           </ScrollView>
+          {chat?.drafting !== undefined && !chat.proposal ? <Text style={{ color: c.text3, fontSize: type.small, paddingHorizontal: space.xl, paddingBottom: space.sm }}>{t.proposalDrafting(chat.drafting)}</Text> : null}
+          {chat?.approvals?.[0] || chat?.proposal ? (
+            <View style={{ paddingHorizontal: space.lg, paddingBottom: space.sm, gap: space.md }}>
+              {chat.approvals?.[0] ? <ApprovalCard key={chat.approvals[0].requestId} approval={chat.approvals[0]} more={chat.approvals.length - 1} away={false} onAnswer={(allow) => put({ verb: "mateApprove", mate: open, requestId: chat.approvals![0]!.requestId, allow })} /> : null}
+              {chat.proposal ? <ProposalCard key={chat.proposal.id} proposal={chat.proposal} onStart={(edits) => put({ verb: "mateProposal", mate: open, proposal: chat.proposal!.id, start: true, ...(edits ?? {}) }).then((ok) => void (ok && setSaid(t.proposalStarted)))} onDismiss={() => put({ verb: "mateProposal", mate: open, proposal: chat.proposal!.id, start: false }).then(() => undefined)} /> : null}
+            </View>
+          ) : null}
           {said ? <Text accessibilityRole="alert" style={{ color: c.danger, fontSize: type.tiny, paddingHorizontal: space.xl, paddingBottom: space.sm }}>{said}</Text> : null}
           <Composer
             bare

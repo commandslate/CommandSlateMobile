@@ -1,9 +1,10 @@
-import { ChevronRight } from "lucide-react-native";
+import { Bot, Brain, ChevronRight, FileText, Globe, ListChecks, Pencil, Search, Terminal, Wrench } from "lucide-react-native";
 import { memo, useState } from "react";
 import { Pressable, Share, Text, View } from "react-native";
 
 import { mono, radius, space, type, useTheme } from "../theme";
 import type { ChatMessage } from "../wire";
+import { tap } from "../touch";
 import { words as t } from "../words";
 import { AgentMark } from "./Marks";
 import { Plan } from "./ChatParts";
@@ -13,6 +14,19 @@ import { Code, Markdown } from "./Markdown";
 export function toolName(tool: string): string {
   const [prefix, server, ...name] = tool.split("__");
   return prefix === "mcp" && server && name.length > 0 ? `${name.join("__")} (${server})` : tool;
+}
+
+/** The picture a step's tool goes by, so a run of steps reads at a glance. */
+function toolIcon(tool: string | undefined): typeof Wrench {
+  const name = (tool ?? "").toLowerCase();
+  if (/bash|shell|command|exec|terminal/.test(name)) return Terminal;
+  if (/edit|write|patch|notebook/.test(name)) return Pencil;
+  if (/grep|glob|search|find/.test(name)) return Search;
+  if (/read|view|cat|open/.test(name)) return FileText;
+  if (/web|fetch|browser|http/.test(name)) return Globe;
+  if (/todo|plan/.test(name)) return ListChecks;
+  if (/task|agent|spawn/.test(name)) return Bot;
+  return Wrench;
 }
 
 /** One line of work, opened for what it ran, changed and got back. */
@@ -29,13 +43,14 @@ function Marker(props: { words: string; icon?: React.ReactNode }) {
   );
 }
 
-function Step(props: { verb: string; detail?: string; state?: string | null; failed?: boolean; stat?: { added: number; removed: number }; children?: React.ReactNode }) {
+function Step(props: { icon?: typeof Wrench; verb: string; detail?: string; state?: string | null; failed?: boolean; stat?: { added: number; removed: number }; children?: React.ReactNode }) {
   const { c } = useTheme();
   const [open, setOpen] = useState(false);
   const more = !!props.children;
   return (
     <View style={{ gap: space.md }}>
       <Pressable accessibilityRole={more ? "button" : undefined} accessibilityState={more ? { expanded: open } : undefined} disabled={!more} onPress={() => setOpen((was) => !was)} style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 28 }}>
+        {props.icon ? <props.icon size={14} color={props.failed ? c.danger : c.textOff} /> : null}
         <Text style={{ color: props.failed ? c.danger : c.text3, fontSize: type.small, fontWeight: "600" }}>{props.verb}</Text>
         {props.detail ? (
           <Text numberOfLines={1} style={{ flex: 1, color: c.text3, fontSize: type.tiny, fontFamily: mono }}>
@@ -66,7 +81,7 @@ function ToolStep(props: { message: ChatMessage }) {
   const state = failed ? t.failed : resolvedAt === undefined && result === undefined ? t.running : null;
   const more = !!(diff || result || detail || operatorAnswers);
   return (
-    <Step verb={text || (tool ? toolName(tool) : "")} detail={detail} state={state} failed={failed} stat={diffStat}>
+    <Step icon={toolIcon(tool)} verb={text || (tool ? toolName(tool) : "")} detail={detail} state={state} failed={failed} stat={diffStat}>
       {more ? (
         <View style={{ gap: space.md }}>
           {detail ? <Code text={detail} /> : null}
@@ -87,7 +102,7 @@ function ToolStep(props: { message: ChatMessage }) {
 export const Message = memo(function Message(props: { message: ChatMessage }) {
   const { c } = useTheme();
   const { kind, text, cancelled, switched, handoff, forkedFrom, brought, threadRefs, auth, limit, compacting } = props.message;
-  const share = () => void Share.share({ message: text }).catch(() => undefined);
+  const share = () => (tap(), void Share.share({ message: text }).catch(() => undefined));
   if (switched) return <Marker icon={<AgentMark id={switched.provider} size={13} />} words={t.switchedTo([switched.model, switched.effort].filter(Boolean).join(" · ") || switched.provider)} />;
   if (handoff) return <Marker words={t.handedOff(handoff.from, handoff.to)} />;
   if (forkedFrom) return <Marker words={t.forkedFrom(forkedFrom.title)} />;
@@ -121,7 +136,7 @@ export const Message = memo(function Message(props: { message: ChatMessage }) {
       );
     case "thinking":
       return text.trim() === "" ? null : (
-        <Step verb={t.thinking}>
+        <Step icon={Brain} verb={t.thinking}>
           <Text selectable style={{ color: c.text3, fontSize: type.small, lineHeight: 20 }}>
             {text}
           </Text>

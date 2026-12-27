@@ -2,12 +2,15 @@
 // known part of markdown and draws everything else as the text it is. No
 // HTML, no picture is ever fetched, and a link opens only when it is http(s).
 import { memo, type ReactNode } from "react";
-import { Linking, ScrollView, Text, View } from "react-native";
+import { Copy } from "lucide-react-native";
+import { Linking, Pressable, ScrollView, Share, Text, View } from "react-native";
 
 import { mono, radius, space, type, useTheme, type Colors } from "../theme";
+import { words as t } from "../words";
 
 type Block =
   | { kind: "code"; text: string }
+  | { kind: "table"; rows: string[][] }
   | { kind: "heading"; level: number; text: string }
   | { kind: "item"; mark: string; depth: number; text: string }
   | { kind: "quote"; text: string }
@@ -32,12 +35,13 @@ export function blocksOf(source: string): Block[] {
       out.push({ kind: "code", text: code.join("\n") });
       continue;
     }
-    // A table keeps its columns only in fixed-width type.
     if (/^\s*\|.*\|\s*$/.test(line)) {
       flush();
       const rows = [line];
       while (i + 1 < lines.length && /^\s*\|.*\|\s*$/.test(lines[i + 1])) rows.push(lines[++i]);
-      out.push({ kind: "code", text: rows.join("\n") });
+      // The line of dashes under the heading row only says where it ends.
+      const cells = rows.filter((row) => !/^\s*\|[\s:|-]+\|\s*$/.test(row)).map((row) => row.trim().slice(1, -1).split("|").map((cell) => cell.trim()));
+      out.push(cells.length > 0 ? { kind: "table", rows: cells } : { kind: "code", text: rows.join("\n") });
       continue;
     }
     const heading = /^(#{1,6})\s+(.*)$/.exec(line);
@@ -101,7 +105,7 @@ function inline(text: string, c: Colors): ReactNode[] {
 }
 
 /** Fixed-width text. It scrolls sideways to keep its lines, or with [wrap] folds them so every character is on screen. */
-export function Code(props: { text: string; label?: string; wrap?: boolean }) {
+export function Code(props: { text: string; label?: string; wrap?: boolean; share?: string }) {
   const { c } = useTheme();
   if (props.wrap)
     return (
@@ -112,10 +116,40 @@ export function Code(props: { text: string; label?: string; wrap?: boolean }) {
       </View>
     );
   return (
-    <ScrollView horizontal accessibilityLabel={props.label} style={{ backgroundColor: c.list, borderRadius: radius.md, borderWidth: 1, borderColor: c.border }} contentContainerStyle={{ padding: space.lg }}>
-      <Text selectable style={{ fontFamily: mono, fontSize: type.small, lineHeight: 19, color: c.text2 }}>
-        {props.text}
-      </Text>
+    <View>
+      <ScrollView horizontal accessibilityLabel={props.label} style={{ backgroundColor: c.list, borderRadius: radius.md, borderWidth: 1, borderColor: c.border }} contentContainerStyle={{ padding: space.lg, paddingRight: props.share ? 44 : space.lg }}>
+        <Text selectable style={{ fontFamily: mono, fontSize: type.small, lineHeight: 19, color: c.text2 }}>
+          {props.text}
+        </Text>
+      </ScrollView>
+      {props.share ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={props.share} hitSlop={8} onPress={() => void Share.share({ message: props.text }).catch(() => undefined)} style={({ pressed }) => ({ position: "absolute", top: 5, right: 5, width: 30, height: 30, borderRadius: radius.md, alignItems: "center", justifyContent: "center", backgroundColor: c.raised, opacity: pressed ? 0.6 : 0.9 })}>
+          <Copy size={14} color={c.text3} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/** A table as a grid that scrolls sideways when it is wider than the page. */
+function Table(props: { rows: string[][] }) {
+  const { c } = useTheme();
+  const columns = Math.max(...props.rows.map((row) => row.length));
+  // Each column is as wide as its longest cell, within reason.
+  const widths = Array.from({ length: columns }, (_, at) => Math.min(220, Math.max(56, 16 + 8 * Math.max(...props.rows.map((row) => (row[at] ?? "").length)))));
+  return (
+    <ScrollView horizontal style={{ borderRadius: radius.md, borderWidth: 1, borderColor: c.border }}>
+      <View>
+        {props.rows.map((row, y) => (
+          <View key={y} style={{ flexDirection: "row", backgroundColor: y === 0 ? c.raised : "transparent", borderTopWidth: y === 0 ? 0 : 1, borderTopColor: c.border }}>
+            {widths.map((width, x) => (
+              <Text key={x} selectable style={{ width, paddingHorizontal: space.md, paddingVertical: space.md, color: y === 0 ? c.text : c.text2, fontSize: type.small, lineHeight: 19, fontWeight: y === 0 ? "600" : "400" }}>
+                {inline(row[x] ?? "", c)}
+              </Text>
+            ))}
+          </View>
+        ))}
+      </View>
     </ScrollView>
   );
 }
@@ -128,7 +162,9 @@ export const Markdown = memo(function Markdown(props: { text: string }) {
       {blocksOf(props.text).map((block, at) => {
         switch (block.kind) {
           case "code":
-            return <Code key={at} text={block.text} />;
+            return <Code key={at} text={block.text} share={t.share} />;
+          case "table":
+            return <Table key={at} rows={block.rows} />;
           case "heading":
             return (
               <Text key={at} accessibilityRole="header" selectable style={{ color: c.text, fontSize: block.level <= 1 ? type.title : block.level === 2 ? type.large + 1 : type.large, fontWeight: "600", marginTop: at === 0 ? 0 : space.sm }}>

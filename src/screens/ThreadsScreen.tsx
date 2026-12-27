@@ -8,7 +8,7 @@ import { ProjectTile } from "../ui/Marks";
 import { TabBar, type Tab } from "../ui/TabBar";
 import { useSession } from "../session";
 import { radius, space, TOUCH, type, useTheme } from "../theme";
-import { Banner, Mark } from "../ui/parts";
+import { Banner, Mark, Skeleton } from "../ui/parts";
 import type { PhoneThread } from "../wire";
 import { words as t } from "../words";
 
@@ -168,7 +168,7 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
           </View>
           </View>
         }
-        ListEmptyComponent={<Text style={{ color: c.text3, fontSize: type.base, lineHeight: 22, paddingTop: space.xxl }}>{!threads ? t.loading : sought ? t.noMatches : t.noThreads}</Text>}
+        ListEmptyComponent={!threads ? <Skeleton rows={6} /> : <Text style={{ color: c.text3, fontSize: type.base, lineHeight: 22, paddingTop: space.xxl }}>{sought ? t.noMatches : t.noThreads}</Text>}
         renderSectionHeader={({ section }) =>
           section.project ? (
             <View style={{ flexDirection: "row", alignItems: "center", paddingTop: space.lg }}>

@@ -3,6 +3,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { Animated, Easing, Pressable, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { radius, space, TOUCH, type, useTheme } from "../theme";
+import { tap } from "../touch";
 
 export function Button(props: { label: string; kind?: "main" | "plain" | "quiet"; disabled?: boolean; onPress: () => void; icon?: ReactNode; style?: StyleProp<ViewStyle> }) {
   const { c } = useTheme();
@@ -12,7 +13,7 @@ export function Button(props: { label: string; kind?: "main" | "plain" | "quiet"
       accessibilityRole="button"
       accessibilityState={{ disabled: !!props.disabled }}
       disabled={props.disabled}
-      onPress={props.onPress}
+      onPress={() => (tap(), props.onPress())}
       style={({ pressed }) => [
         {
           minHeight: TOUCH,
@@ -39,6 +40,32 @@ export function Button(props: { label: string; kind?: "main" | "plain" | "quiet"
 export function Card(props: { children: ReactNode; tone?: "plain" | "ask" }) {
   const { c } = useTheme();
   return <View style={{ backgroundColor: c.surface, borderRadius: radius.xl, borderWidth: 1, borderColor: props.tone === "ask" ? c.borderStrong : c.border, padding: space.xl, gap: space.lg }}>{props.children}</View>;
+}
+
+/** Grey bars that breathe where rows are still to come, so a wait has a shape. */
+export function Skeleton(props: { rows: number }) {
+  const { c } = useTheme();
+  const breath = useRef(new Animated.Value(0.45)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(breath, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+        Animated.timing(breath, { toValue: 0.45, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [breath]);
+  return (
+    <Animated.View accessibilityRole="progressbar" style={{ gap: space.xl, paddingTop: space.xl, opacity: breath }}>
+      {Array.from({ length: props.rows }, (_, row) => (
+        <View key={row} style={{ gap: space.md }}>
+          <View style={{ height: 14, width: row % 2 ? "62%" : "84%", borderRadius: 7, backgroundColor: c.raised }} />
+          <View style={{ height: 11, width: row % 2 ? "38%" : "50%", borderRadius: 6, backgroundColor: c.surface }} />
+        </View>
+      ))}
+    </Animated.View>
+  );
 }
 
 /** A thread's state at a glance: amber when it waits on the operator, a breathing mark while it works, nothing at rest. */

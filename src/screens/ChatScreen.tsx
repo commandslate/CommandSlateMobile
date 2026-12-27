@@ -10,7 +10,8 @@ import { ApprovalCard, QuestionCard } from "../ui/Asks";
 import { GoalBar, LimitCard, SubAgentCard, Working, count, span } from "../ui/ChatParts";
 import { Composer } from "../ui/Composer";
 import { Message } from "../ui/Message";
-import { Banner, Button, Mark } from "../ui/parts";
+import { AgentMark } from "../ui/Marks";
+import { Banner, Button, Mark, Skeleton } from "../ui/parts";
 import type { Act, PhoneTuning } from "../wire";
 import { words as t } from "../words";
 
@@ -143,10 +144,13 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
           <Text accessibilityRole="header" numberOfLines={1} style={{ color: c.text, fontSize: type.base, fontWeight: "600" }}>
             {about?.title || t.untitled}
           </Text>
-          {about?.space ? (
-            <Text numberOfLines={1} style={{ color: c.text3, fontSize: type.tiny }}>
-              {about.space}
-            </Text>
+          {about?.space || tuning ? (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+              {tuning ? <AgentMark id={tuning.agent} size={11} /> : null}
+              <Text numberOfLines={1} style={{ flexShrink: 1, color: c.text3, fontSize: type.tiny }}>
+                {about?.space || session.agents.find((one) => one.id === tuning?.agent)?.name}
+              </Text>
+            </View>
           ) : null}
         </View>
         {chat ? <Mark state={approval || chat.question ? "waiting" : chat.working ? "working" : "idle"} /> : null}
@@ -186,7 +190,7 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
           {
             <View style={{ gap: space.lg }}>
               {session.gone ? <Text style={note}>{t.gone}</Text> : null}
-              {!chat && !session.gone ? <Text style={note}>{t.loading}</Text> : null}
+              {!chat && !session.gone ? <Skeleton rows={5} /> : null}
               {chat?.more ? <Button kind="quiet" label={t.earlier} disabled={paging || away} onPress={earlier} /> : null}
               {chat && chat.messages.length === 0 ? <Text style={note}>{t.emptyChat}</Text> : null}
             </View>

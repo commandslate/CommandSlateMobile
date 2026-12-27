@@ -9,6 +9,7 @@ import { MAX_PHOTOS, pickPhotos, takePhoto, type Photo } from "../photos";
 import { AgentMark, ProjectTile } from "./Marks";
 import { mono, radius, space, TOUCH, type, useTheme } from "../theme";
 import type { PhoneAgent, PhoneProject, PhoneThread } from "../wire";
+import { tap } from "../touch";
 import { words as t } from "../words";
 
 /** The most threads one message refers to: the computer's own cap. */
@@ -107,7 +108,7 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
   const effort = tuning?.effort ?? running?.effort;
   const modelName = running?.models?.find((one) => one.id === model)?.name ?? model ?? running?.name;
   const extra = running?.boost ? (t.boosts[running.boost] ?? { name: running.boost, on: "", off: "" }) : null;
-  const plain = !tuning ? null : !running ? t.agentDefault : effort && modelName ? t.modelAnd(modelName, effort) : (modelName ?? running.name);
+  const plain = !tuning ? null : !running ? t.agentDefaultShort : effort && modelName ? t.modelAnd(modelName, effort) : (modelName ?? running.name);
   const pill = plain && extra && tuning?.boost ? t.modelAndBoost(plain, extra.name) : plain;
   const room = MAX_PHOTOS - draft.photos.length;
   const add = (more: Photo[]) => setDraft((was) => ({ ...was, photos: [...was.photos, ...more].slice(0, MAX_PHOTOS) }));
@@ -129,6 +130,7 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
   const off = props.away || busy || said === "" || unknown;
 
   const send = async () => {
+    tap();
     if (off) return;
     setBusy(true);
     setNote(null);

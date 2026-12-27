@@ -91,7 +91,7 @@ function sample(): { threads: PhoneThread[]; chats: Map<string, Chat> } {
       say("assistant", "## 2.4\n\n### New\n\n1. Invoices can be exported as CSV.\n2. Teams can set a default currency.\n\n### Fixed\n\n- Sign-in no longer loops on an expired link.\n- The orders table keeps its place when you go back.\n\nSay the word and I'll open the pull request."),
     ],
   });
-  chats.set("t5", { threadId: "t5", working: false, more: false, messages: [say("user", "Make the first-run screens shorter."), say("assistant", "Done. Three screens became one, and the copy is half the length.")] });
+  chats.set("t5", { threadId: "t5", working: false, more: false, messages: [say("user", "Make the first-run screens shorter."), say("assistant", "Done. Three screens became one, and the copy is half the length.\n\n| Screen | Before | After |\n| --- | --- | --- |\n| Welcome | 84 words | 31 words |\n| Sign in | 52 words | 20 words |\n\n```\nnpm run copy:check\n```")] });
   return { threads, chats };
 }
 

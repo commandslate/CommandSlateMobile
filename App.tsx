@@ -9,6 +9,7 @@ import type { Computer, PairLink } from "./src/client";
 import { demoLink } from "./src/demo";
 import { computerLink } from "./src/link";
 import { saveComputer, savedComputer } from "./src/saved";
+import { ChangesScreen } from "./src/screens/ChangesScreen";
 import { ChatScreen } from "./src/screens/ChatScreen";
 import { ConnectScreen } from "./src/screens/ConnectScreen";
 import { NewThreadScreen } from "./src/screens/NewThreadScreen";
@@ -26,7 +27,7 @@ type Stage =
   | { at: "paired"; computer: Computer }
   | { at: "demo" };
 
-type Screens = { Threads: undefined; Chat: { thread: string }; NewThread: { project?: string } };
+type Screens = { Threads: undefined; Chat: { thread: string }; NewThread: { project?: string }; Changes: { thread: string } };
 const Stack = createNativeStackNavigator<Screens>();
 
 function Paired(props: { computer: Computer | null; onLeave: () => void; onShut: (why: "revoked" | "unpaired") => void }) {
@@ -37,7 +38,8 @@ function Paired(props: { computer: Computer | null; onLeave: () => void; onShut:
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen name="Threads">{({ navigation }) => <ThreadsScreen onOpen={(thread) => navigation.navigate("Chat", { thread })} onNew={(project) => navigation.navigate("NewThread", { project })} onLeave={props.onLeave} />}</Stack.Screen>
         <Stack.Screen name="NewThread">{({ navigation, route }) => <NewThreadScreen project={route.params.project} onBack={() => navigation.goBack()} onStarted={(thread) => navigation.replace("Chat", { thread })} />}</Stack.Screen>
-        <Stack.Screen name="Chat">{({ navigation, route }) => <ChatScreen thread={route.params.thread} onBack={() => navigation.goBack()} />}</Stack.Screen>
+        <Stack.Screen name="Chat">{({ navigation, route }) => <ChatScreen thread={route.params.thread} onBack={() => navigation.goBack()} onChanges={() => navigation.navigate("Changes", { thread: route.params.thread })} />}</Stack.Screen>
+        <Stack.Screen name="Changes">{({ navigation, route }) => <ChangesScreen thread={route.params.thread} onBack={() => navigation.goBack()} />}</Stack.Screen>
       </Stack.Navigator>
     </SessionProvider>
   );

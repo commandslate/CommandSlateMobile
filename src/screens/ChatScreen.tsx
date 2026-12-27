@@ -1,64 +1,66 @@
-import { ArrowUp, ChevronLeft, Square } from "lucide-react-native";
+import { Archive, ChevronLeft, Ellipsis, FileDiff, Pencil } from "lucide-react-native";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { NotDone } from "../client";
 import { useSession } from "../session";
 import { radius, space, TOUCH, type, useTheme } from "../theme";
 import { ApprovalCard, QuestionCard } from "../ui/Asks";
+import { Composer } from "../ui/Composer";
 import { Message } from "../ui/Message";
 import { Banner, Button, Mark } from "../ui/parts";
-import type { Act } from "../wire";
+import type { Act, PhoneTuning } from "../wire";
 import { words as t } from "../words";
 
-/** The reply box: Send, or Stop while the agent works and the box is empty. */
-function ReplyBar(props: { working: boolean; away: boolean; onSend: (text: string) => Promise<boolean>; onStop: () => void }) {
+/** What can be done to the thread itself: a sheet from the foot of the screen, then a box for a new name or a yes to archiving. */
+function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () => void; onRename: (title: string) => void; onArchive: () => void }) {
   const { c } = useTheme();
-  const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
-  const said = text.trim();
-  // A slash command is the agent's own to run, and the computer refuses one from a phone.
-  const slash = said.startsWith("/");
-  const stop = props.working && said === "";
-  const off = props.away || busy || (!stop && (said === "" || slash));
-  const send = () => {
-    setBusy(true);
-    void props.onSend(said).then((done) => (done && setText(""), setBusy(false)));
-  };
+  const [step, setStep] = useState<"menu" | "rename" | "archive">("menu");
+  const [title, setTitle] = useState(props.title);
+  const row = (label: string, icon: React.ReactNode, onPress: () => void, danger = false) => (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.lg, minHeight: TOUCH + 8, paddingHorizontal: space.xl, backgroundColor: pressed ? c.raised : "transparent" })}>
+      {icon}
+      <Text style={{ color: danger ? c.danger : c.text, fontSize: type.base }}>{label}</Text>
+    </Pressable>
+  );
   return (
-    <View style={{ borderTopWidth: 1, borderTopColor: c.border, backgroundColor: c.bg, paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md, gap: space.sm }}>
-      {slash ? <Text style={{ color: c.warning, fontSize: type.small, paddingHorizontal: space.sm }}>{t.noSlash}</Text> : null}
-      <View style={{ flexDirection: "row", alignItems: "flex-end", gap: space.md, backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderStrong, borderRadius: radius.xl + 8, paddingLeft: space.xl, paddingRight: space.sm + 1, paddingVertical: space.sm + 1 }}>
-        <TextInput
-          multiline
-          rows={1}
-          value={text}
-          onChangeText={setText}
-          editable={!props.away}
-          placeholder={t.reply}
-          accessibilityLabel={t.reply}
-          placeholderTextColor={c.textOff}
-          style={{ flex: 1, minHeight: 36, maxHeight: 140, color: c.text, fontSize: type.base, lineHeight: 21, paddingTop: 8, paddingBottom: 8 }}
-        />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={stop ? t.stop : t.send}
-          accessibilityState={{ disabled: off }}
-          disabled={off}
-          hitSlop={6}
-          onPress={stop ? props.onStop : send}
-          style={({ pressed }) => ({ width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: stop ? c.raised : c.accent, borderWidth: stop ? 1 : 0, borderColor: c.borderStrong, opacity: off ? 0.4 : pressed ? 0.75 : 1 })}
-        >
-          {stop ? <Square size={13} color={c.text} fill={c.text} /> : <ArrowUp size={19} color={c.onAccent} strokeWidth={2.5} />}
-        </Pressable>
-      </View>
-    </View>
+    <Modal transparent animationType="fade" onRequestClose={props.onClose}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+        <Pressable accessibilityLabel={t.cancel} onPress={props.onClose} style={{ flex: 1, backgroundColor: "rgba(0, 0, 0, 0.45)" }} />
+        <SafeAreaView edges={["bottom"]} style={{ backgroundColor: c.overlay, borderTopLeftRadius: radius.xl + 4, borderTopRightRadius: radius.xl + 4, paddingVertical: space.md }}>
+          {step === "menu" ? (
+            <View>
+              {row(t.seeChanges, <FileDiff size={18} color={c.text2} />, props.onChanges)}
+              {row(t.rename, <Pencil size={18} color={c.text2} />, () => setStep("rename"))}
+              {row(t.archive, <Archive size={18} color={c.danger} />, () => setStep("archive"), true)}
+            </View>
+          ) : step === "rename" ? (
+            <View style={{ padding: space.xl, gap: space.lg }}>
+              <Text accessibilityRole="header" style={{ color: c.text, fontSize: type.base, fontWeight: "600" }}>{t.renameTitle}</Text>
+              <TextInput autoFocus value={title} onChangeText={setTitle} maxLength={200} accessibilityLabel={t.renameTitle} returnKeyType="done" onSubmitEditing={() => title.trim() && props.onRename(title.trim())} style={{ minHeight: TOUCH, color: c.text, fontSize: type.base, backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderStrong, borderRadius: radius.lg, paddingHorizontal: space.xl }} />
+              <View style={{ flexDirection: "row", gap: space.md }}>
+                <Button kind="plain" label={t.cancel} onPress={props.onClose} style={{ flex: 1 }} />
+                <Button label={t.save} disabled={!title.trim() || title.trim() === props.title} onPress={() => props.onRename(title.trim())} style={{ flex: 1 }} />
+              </View>
+            </View>
+          ) : (
+            <View style={{ padding: space.xl, gap: space.lg }}>
+              <Text style={{ color: c.text2, fontSize: type.base, lineHeight: 22 }}>{t.archiveAsk}</Text>
+              <View style={{ flexDirection: "row", gap: space.md }}>
+                <Button kind="plain" label={t.cancel} onPress={props.onClose} style={{ flex: 1 }} />
+                <Button label={t.archiveYes} onPress={props.onArchive} style={{ flex: 1 }} />
+              </View>
+            </View>
+          )}
+        </SafeAreaView>
+      </KeyboardAvoidingView>
+    </Modal>
   );
 }
 
 /** One thread: what was said, what waits on the operator, and a reply. */
-export function ChatScreen(props: { thread: string; onBack: () => void }) {
+export function ChatScreen(props: { thread: string; onBack: () => void; onChanges: () => void }) {
   const { c } = useTheme();
   const { thread } = props;
   const session = useSession();
@@ -71,9 +73,21 @@ export function ChatScreen(props: { thread: string; onBack: () => void }) {
   const chat = session.chat?.threadId === thread ? session.chat : null;
   const about = session.threads?.find((one) => one.id === thread);
   const away = session.offline || !session.engine;
+  // What the thread runs on; a computer that does not say leaves the pill off.
+  const [tuning, setTuning] = useState<PhoneTuning | null>(null);
+  useEffect(() => {
+    let live = true;
+    session.ask({ verb: "tuning", thread }).then((done) => live && setTuning(done.tuning ?? null), () => undefined);
+    return () => {
+      live = false;
+    };
+  }, [thread, session.ask]);
+  // A message refers only to threads of its own project: the computer refuses any other.
+  const others = (session.threads ?? []).filter((one) => one.id !== thread && one.space === (about?.space ?? ""));
 
   const [refused, setRefused] = useState<string | null>(null);
   const [paging, setPaging] = useState(false);
+  const [menu, setMenu] = useState(false);
   /** Asks, and says so when it did not go through; true when it did. */
   const ask = async (asked: Act): Promise<boolean> => {
     setRefused(null);
@@ -130,10 +144,24 @@ export function ChatScreen(props: { thread: string; onBack: () => void }) {
           ) : null}
         </View>
         {chat ? <Mark state={approval || chat.question ? "waiting" : chat.working ? "working" : "idle"} /> : null}
+        {about && !session.gone ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={t.more} hitSlop={6} disabled={away} onPress={() => setMenu(true)} style={({ pressed }) => ({ width: TOUCH, height: TOUCH, marginRight: -space.lg, alignItems: "center", justifyContent: "center", opacity: away ? 0.4 : pressed ? 0.6 : 1 })}>
+            <Ellipsis size={22} color={c.text2} />
+          </Pressable>
+        ) : null}
       </View>
+      {menu ? (
+        <ThreadMenu
+          title={about?.title ?? ""}
+          onClose={() => setMenu(false)}
+          onChanges={() => (setMenu(false), props.onChanges())}
+          onRename={(title) => (setMenu(false), void ask({ verb: "rename", thread, title }))}
+          onArchive={() => (setMenu(false), void ask({ verb: "archive", thread }).then((done) => done && props.onBack()))}
+        />
+      ) : null}
       {demo ? null : session.offline ? <Banner words={t.offline} /> : session.engine ? null : <Banner words={t.engineRestarting} />}
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         {/* A chat comes a few turns at a time, so its rows are few enough to draw whole. */}
         <ScrollView
           ref={list}
@@ -161,7 +189,15 @@ export function ChatScreen(props: { thread: string; onBack: () => void }) {
               {chat?.queued?.map((turn) => (
                 <View key={turn.id} style={{ alignSelf: "flex-end", maxWidth: "88%", borderRadius: radius.xl, borderWidth: 1, borderStyle: "dashed", borderColor: c.borderStrong, paddingVertical: space.md + 2, paddingHorizontal: space.lg + 2, gap: space.xs }}>
                   <Text style={{ color: c.text2, fontSize: type.base, lineHeight: 22 }}>{turn.text}</Text>
-                  <Text style={{ color: c.textOff, fontSize: type.tiny }}>{t.queued}</Text>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: space.xl }}>
+                    <Text style={{ flex: 1, color: c.textOff, fontSize: type.tiny }}>{t.queued}</Text>
+                    <Pressable accessibilityRole="button" disabled={away} hitSlop={10} onPress={() => void ask({ verb: "unqueue", thread, queued: turn.id })}>
+                      <Text style={{ color: c.text3, fontSize: type.tiny, fontWeight: "600" }}>{t.unqueue}</Text>
+                    </Pressable>
+                    <Pressable accessibilityRole="button" disabled={away} hitSlop={10} onPress={() => void ask({ verb: "sendNow", thread, queued: turn.id })}>
+                      <Text style={{ color: c.accent, fontSize: type.tiny, fontWeight: "600" }}>{t.sendNow}</Text>
+                    </Pressable>
+                  </View>
                 </View>
               ))}
               {chat && (chat.working || chat.waking) && !approval && !chat.question ? (
@@ -181,7 +217,7 @@ export function ChatScreen(props: { thread: string; onBack: () => void }) {
             </View>
           }
         </ScrollView>
-        {chat && !session.gone ? <ReplyBar working={chat.working} away={away} onSend={(text) => ask({ verb: "reply", thread, text })} onStop={() => void ask({ verb: "stopTurn", thread })} /> : null}
+        {chat && !session.gone ? <Composer tuning={tuning ? { agents: session.agents.filter((one) => one.id === tuning.agent), agent: tuning.agent, model: tuning.model, effort: tuning.effort, boost: tuning.boost, pickAgent: false } : undefined} onTune={(pick) => void session.ask({ verb: "tune", thread, ...(pick.model ? { model: pick.model } : {}), ...(pick.effort ? { effort: pick.effort } : {}), ...(pick.boost === undefined ? {} : { boost: pick.boost }) }).then((done) => done.tuning && setTuning(done.tuning), (error) => setRefused(error instanceof NotDone && error.message ? t.notSent(error.message) : t.notSentUnknown))} thread={thread} working={chat.working} away={away} commands={chat.slashCommands ?? []} others={others} onPhoto={(data) => session.ask({ verb: "photo", data }).then((done) => done.photo ?? null, () => null)} onSend={(reply) => ask({ verb: "reply", thread, ...reply })} onStop={() => void ask({ verb: "stopTurn", thread })} /> : null}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

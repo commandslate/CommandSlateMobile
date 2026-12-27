@@ -13,3 +13,15 @@ export type PinnedHttp = {
 };
 
 export const pinnedHttp = requireOptionalNativeModule<PinnedHttp>("PinnedHttp");
+
+/** Alerts raised on this phone alone, and the service that keeps the app listening off screen. Android only. */
+export type Watch = {
+  start(words: string, watching: string, alerts: string): void;
+  stop(): void;
+  allowed(): boolean;
+  /** One notice for [key], replacing the last one for it. */
+  alert(key: string, title: string, body: string): void;
+  clear(): void;
+};
+
+export const watch = requireOptionalNativeModule<Watch>("Watch");

@@ -3,16 +3,21 @@
 // again for each thread looked at.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { AppState } from "react-native";
+
+import { alertsWanted, clearAlerts, listenOffScreen, newsOf, raise, wantAlerts } from "./alerts";
 import { applyUpdate, prependPage } from "./chatSync";
 import { NotDone } from "./client";
 import type { Link } from "./link";
-import type { Act, Chat, PhoneProject, PhoneThread } from "./wire";
+import type { Act, Chat, Done, PhoneAgent, PhoneProject, PhoneThread, Start } from "./wire";
 
 export type Session = {
   demo: boolean;
   threads: PhoneThread[] | null;
   /** Where a thread can be started; none from a computer that does not take one from a phone. */
   projects: PhoneProject[];
+  /** The agents a thread can be started on; none from a computer that leaves the pick to itself. */
+  agents: PhoneAgent[];
   /** The open thread's chat; null until it is read. */
   chat: Chat | null;
   /** The open thread is not one this phone can open. */
@@ -20,12 +25,16 @@ export type Session = {
   offline: boolean;
   /** False while CommandSlate restarts on the computer. */
   engine: boolean;
+  /** Whether this phone raises a notice when a thread needs the operator while the app is off screen. */
+  alerts: boolean;
+  /** Turns alerts on or off; false when the system would not allow them. */
+  setAlerts: (on: boolean) => Promise<boolean>;
   /** Looks at [thread]'s chat, or at none. */
   look: (thread: string | null) => void;
   /** Asks the computer; throws a `NotDone` when it said no. */
-  ask: (asked: Act) => Promise<void>;
-  /** Starts a thread in [project] with [text]; its id. Throws a `NotDone` when the computer said no. */
-  start: (project: string, text: string) => Promise<string>;
+  ask: (asked: Act) => Promise<Done>;
+  /** Starts a thread in [project] with [text], on [agent] when one is picked; its id. Throws a `NotDone` when the computer said no. */
+  start: (project: string, what: Start) => Promise<string>;
 };
 
 const Context = createContext<Session | null>(null);
@@ -41,6 +50,7 @@ export function SessionProvider(props: { link: Link; onShut: (why: "revoked" | "
   const [thread, setThread] = useState<string | null>(null);
   const [threads, setThreads] = useState<PhoneThread[] | null>(null);
   const [projects, setProjects] = useState<PhoneProject[]>([]);
+  const [agents, setAgents] = useState<PhoneAgent[]>([]);
   const [chat, setChat] = useState<Chat | null>(null);
   const [gone, setGone] = useState(false);
   const [offline, setOffline] = useState(false);
@@ -53,6 +63,36 @@ export function SessionProvider(props: { link: Link; onShut: (why: "revoked" | "
   const hold = (next: Chat | null) => {
     held.current = next;
     setChat(next);
+  };
+
+  const [alerts, setAlertsOn] = useState(false);
+  // The list as last heard, which the next is held against.
+  const listed = useRef<PhoneThread[] | null>(null);
+  const alerting = useRef(false);
+  alerting.current = alerts && !link.demo;
+  useEffect(() => {
+    if (link.demo) return;
+    void alertsWanted().then(setAlertsOn);
+  }, [link]);
+  useEffect(() => {
+    if (!alerts || link.demo) return;
+    listenOffScreen(true);
+    // Back on screen, the operator sees the threads themselves.
+    const seen = AppState.addEventListener("change", (state) => state === "active" && clearAlerts());
+    return () => {
+      seen.remove();
+      listenOffScreen(false);
+    };
+  }, [alerts, link]);
+  const setAlerts = useCallback(async (on: boolean) => {
+    const done = await wantAlerts(on);
+    if (done) setAlertsOn(on);
+    return done;
+  }, []);
+  const heardThreads = (now: PhoneThread[]) => {
+    if (alerting.current && listed.current && AppState.currentState !== "active") raise(newsOf(listed.current, now));
+    listed.current = now;
+    setThreads(now);
   };
 
   const look = useCallback((next: string | null) => {
@@ -68,8 +108,9 @@ export function SessionProvider(props: { link: Link; onShut: (why: "revoked" | "
         news: (news) => {
           if (news.event === "revoked") shut.current("revoked");
           else if (news.event === "engine") setEngine(news.data.ready);
-          else if (news.event === "threads") setThreads(news.data);
+          else if (news.event === "threads") heardThreads(news.data);
           else if (news.event === "projects") setProjects(news.data);
+          else if (news.event === "agents") setAgents(news.data);
           else if (news.event === "gone") setGone(true);
           // An event a newer computer sends and this app does not know is passed over.
           else if (news.event === "chat") {
@@ -86,8 +127,9 @@ export function SessionProvider(props: { link: Link; onShut: (why: "revoked" | "
   const ask = useCallback(
     async (asked: Act) => {
       try {
-        const { page } = await link.act(asked);
-        if (page && asked.verb === "earlier" && held.current?.threadId === asked.thread) hold(prependPage(held.current, page, asked.before));
+        const done = await link.act(asked);
+        if (done.page && asked.verb === "earlier" && held.current?.threadId === asked.thread) hold(prependPage(held.current, done.page, asked.before));
+        return done;
       } catch (error) {
         if (error instanceof NotDone && error.refused === "unpaired") shut.current("unpaired");
         throw error;
@@ -97,9 +139,9 @@ export function SessionProvider(props: { link: Link; onShut: (why: "revoked" | "
   );
 
   const start = useCallback(
-    async (project: string, text: string) => {
+    async (project: string, what: Start) => {
       try {
-        const { thread } = await link.act({ verb: "start", project, text });
+        const { thread } = await link.act({ verb: "start", project, ...what });
         if (!thread) throw new NotDone("failed");
         return thread;
       } catch (error) {
@@ -110,6 +152,6 @@ export function SessionProvider(props: { link: Link; onShut: (why: "revoked" | "
     [link],
   );
 
-  const session = useMemo<Session>(() => ({ demo: link.demo, threads, projects, chat, gone, offline, engine, look, ask, start }), [link, threads, projects, chat, gone, offline, engine, look, ask, start]);
+  const session = useMemo<Session>(() => ({ demo: link.demo, threads, projects, agents, chat, gone, offline, engine, alerts, setAlerts, look, ask, start }), [link, threads, projects, agents, chat, gone, offline, engine, alerts, setAlerts, look, ask, start]);
   return <Context.Provider value={session}>{props.children}</Context.Provider>;
 }

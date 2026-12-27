@@ -4,7 +4,7 @@
 import type { Chat, ChatMessage, ChatUpdate } from "./wire";
 
 /** The keys an update carries only when they moved, null when they went. */
-const META = ["working", "waking", "approvals", "question", "queued", "repoRequest"] as const;
+const META = ["working", "waking", "approvals", "question", "queued", "repoRequest", "slashCommands"] as const;
 
 function chatOf(u: ChatUpdate): Chat {
   const chat: Chat = { threadId: u.threadId, working: u.working ?? false, more: u.more ?? false, messages: u.messages ?? [] };

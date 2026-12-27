@@ -4,6 +4,6 @@
     "modules": ["PinnedHttpModule"]
   },
   "android": {
-    "modules": ["expo.modules.pinnedhttp.PinnedHttpModule"]
+    "modules": ["expo.modules.pinnedhttp.PinnedHttpModule", "expo.modules.pinnedhttp.WatchModule"]
   }
 }

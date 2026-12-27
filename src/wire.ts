@@ -70,10 +70,11 @@ export type ChatUpdate = {
   question?: OperatorQuestion | null;
   queued?: QueuedTurn[] | null;
   repoRequest?: { repo: string } | null;
+  slashCommands?: string[] | null;
 };
 
 /** A project a thread can be started in. Its id is the computer's own; an empty name is the home of threads with no project. */
-export type PhoneProject = { id: string; name: string };
+export type PhoneProject = { id: string; name: string; icon?: string; hue?: number; repos?: { id: string; name: string }[] };
 
 /** The chat this app holds. */
 export type Chat = {
@@ -86,13 +87,39 @@ export type Chat = {
   question?: OperatorQuestion;
   queued?: QueuedTurn[];
   repoRequest?: { repo: string };
+  /** The `/` commands this chat offers a phone, without the slash. */
+  slashCommands?: string[];
   sync?: { epoch: number; version: number; cursor?: string };
 };
+
+/** An agent a new thread can run on: one installed on the computer. */
+export type PhoneAgent = { id: string; name: string; models?: { id: string; name: string }[]; efforts?: string[]; model?: string; effort?: string; boost?: string };
+
+/** What a thread runs on. */
+export type PhoneTuning = { agent: string; model?: string; effort?: string; boost?: boolean };
+
+/** A new thread, beside its project: its words, what it runs on, the repos it works in and whether in place. */
+export type Start = { text: string; agent?: string; model?: string; effort?: string; boost?: true; repos?: string[]; local?: true; research?: true; diagram?: true; photos?: string[] };
+
+/** A turn that changed files, and how much in each repo. */
+export type PhoneTurn = {
+  id: string;
+  number: number;
+  prompt?: string;
+  /** Epoch ms; 0 while it runs. */
+  endedAt: number;
+  live?: boolean;
+  repos: { name: string; files: number; added: number; removed: number; failed?: boolean }[];
+};
+
+/** One file a turn changed; each line of `hunks` is led by `+`, `-` or two spaces. */
+export type PhoneDiffFile = { path: string; oldPath?: string; change: string; added: number; removed: number; binary?: boolean; hunks?: string };
 
 export type News =
   | { event: "engine"; data: { ready: boolean } }
   | { event: "threads"; data: PhoneThread[] }
   | { event: "projects"; data: PhoneProject[] }
+  | { event: "agents"; data: PhoneAgent[] }
   | { event: "chat"; data: ChatUpdate }
   | { event: "gone"; data: { thread: string } }
   | { event: "revoked"; data: Record<string, never> };
@@ -101,14 +128,23 @@ export type Refusal = "unpaired" | "pairingClosed" | "tooMany" | "refused" | "fa
 
 export type Act =
   | { verb: "earlier"; thread: string; before: string }
-  | { verb: "reply"; thread: string; text: string }
+  | { verb: "reply"; thread: string; text: string; research?: true; diagram?: true; refs?: string[]; photos?: string[] }
+  | { verb: "photo"; data: string }
+  | { verb: "unqueue"; thread: string; queued: string }
+  | { verb: "sendNow"; thread: string; queued: string }
   | { verb: "stopTurn"; thread: string }
   | { verb: "answer"; thread: string; requestId: string; dismissed: true }
   | { verb: "answer"; thread: string; requestId: string; selected: string[]; freeText?: string }
   | { verb: "approve"; thread: string; requestId: string; allow: boolean }
-  | { verb: "start"; project: string; text: string };
+  | ({ verb: "start"; project: string } & Start)
+  | { verb: "tuning"; thread: string }
+  | { verb: "tune"; thread: string; model?: string; effort?: string; boost?: boolean }
+  | { verb: "rename"; thread: string; title: string }
+  | { verb: "archive"; thread: string }
+  | { verb: "changes"; thread: string }
+  | { verb: "diff"; thread: string; turn: string; repo: string };
 
-/** What an ask answers: the chat page an `earlier` asked for, or the thread a `start` made. */
-export type Done = { page?: ChatUpdate; thread?: string };
+/** What an ask answers: the chat page an `earlier` asked for, the thread a `start` made, a thread's `changes`, or a turn's `diff`. */
+export type Done = { page?: ChatUpdate; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
 
 export type Answer = { dismissed: true } | { selected: string[]; freeText?: string };

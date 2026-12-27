@@ -1,7 +1,7 @@
 // Sample threads, for looking around with no computer paired. It answers
 // the same asks the real link does, from memory, and reaches nothing.
 import type { Link } from "./link";
-import type { Act, Chat, ChatMessage, News, PhoneProject, PhoneThread } from "./wire";
+import type { Act, Chat, ChatMessage, News, PhoneAgent, PhoneProject, PhoneThread } from "./wire";
 
 const MIN = 60_000;
 const ago = (minutes: number) => new Date(Date.now() - minutes * MIN).toISOString();
@@ -10,10 +10,16 @@ let seq = 0;
 const say = (kind: ChatMessage["kind"], text: string, more: Partial<ChatMessage> = {}): ChatMessage => ({ id: `m${++seq}`, seq, kind, text, at: Date.now() - (100 - seq) * MIN, ...more });
 
 const PROJECTS: PhoneProject[] = [
-  { id: "p1", name: "storefront" },
-  { id: "p2", name: "billing-api" },
-  { id: "p3", name: "design-system" },
+  { id: "p1", name: "storefront", hue: 212, repos: [{ id: "r1", name: "storefront-web" }, { id: "r2", name: "storefront-api" }] },
+  { id: "p2", name: "billing-api", hue: 334, repos: [{ id: "r3", name: "billing-api" }] },
+  { id: "p3", name: "design-system", hue: 152 },
   { id: "p0", name: "" },
+];
+
+let tuned: { agent: string; model?: string; effort?: string; boost?: boolean } = { agent: "claude", model: "opus", effort: "medium" };
+const AGENTS: PhoneAgent[] = [
+  { id: "claude", name: "Claude Code", models: [{ id: "fable", name: "Fable 5.2" }, { id: "opus", name: "Opus 5.6" }, { id: "sonnet", name: "Sonnet 5.6" }], efforts: ["low", "medium", "high"], model: "opus", effort: "medium", boost: "ultracode" },
+  { id: "codex", name: "Codex", models: [{ id: "gpt", name: "GPT" }], efforts: ["low", "high"], model: "gpt", boost: "fast" },
 ];
 
 function sample(): { threads: PhoneThread[]; chats: Map<string, Chat> } {
@@ -40,6 +46,7 @@ function sample(): { threads: PhoneThread[]; chats: Map<string, Chat> } {
       ),
       say("tool", "Edit", { tool: "Edit", detail: "tests/login.spec.ts", resolvedAt: Date.now(), diff: "-  await page.waitForTimeout(500);\n+  await expect.poll(() => cookies.get(\"session\")).toBeDefined();" }),
     ],
+    slashCommands: ["compact", "code-review", "review", "security-review", "context"],
     approvals: [{ requestId: "a1", tool: "Bash", input: { command: "npx playwright test tests/login.spec.ts --repeat-each=30", description: "Run the login test 30 times to check the fix holds" } }],
   });
   chats.set("t2", {
@@ -90,6 +97,7 @@ export function demoLink(): Link {
   const listeners = new Set<{ thread: string | null; tell: (news: News) => void }>();
   const publish = (thread?: string) => {
     for (const one of listeners) {
+      one.tell({ event: "agents", data: AGENTS });
       one.tell({ event: "projects", data: PROJECTS });
       one.tell({ event: "threads", data: threads.map((t) => ({ ...t })) });
       const chat = one.thread && (!thread || thread === one.thread) ? chats.get(one.thread) : undefined;
@@ -115,6 +123,7 @@ export function demoLink(): Link {
       const start = setTimeout(() => {
         on.state("online");
         on.news({ event: "engine", data: { ready: true } });
+        on.news({ event: "agents", data: AGENTS });
         on.news({ event: "projects", data: PROJECTS });
         on.news({ event: "threads", data: threads.map((t) => ({ ...t })) });
         const chat = thread ? chats.get(thread) : undefined;
@@ -136,8 +145,37 @@ export function demoLink(): Link {
         publish();
         return { thread: id };
       }
+      if (asked.verb === "changes")
+        return {
+          turns: [
+            { id: "u2", number: 2, prompt: "Run it 30 times to be sure.", endedAt: 0, live: true, repos: [{ name: "storefront", files: 1, added: 2, removed: 0 }] },
+            { id: "u1", number: 1, prompt: "The login test fails about one run in five on CI.", endedAt: Date.now() - 5 * MIN, repos: [{ name: "storefront", files: 2, added: 4, removed: 5 }] },
+          ],
+        };
+      if (asked.verb === "diff")
+        return {
+          files: [
+            { path: "tests/login.spec.ts", change: "modified", added: 3, removed: 4, hunks: "  test(\"signs in\", async ({ page }) => {\n    await page.click(\"#submit\");\n-  await page.waitForTimeout(500);\n-  const cookie = cookies.get(\"session\");\n+  await expect.poll(() => cookies.get(\"session\")).toBeDefined();\n  …\n-  await page.waitForTimeout(200);\n+  await page.waitForURL(\"/home\");" },
+            { path: "tests/helpers/wait.ts", oldPath: "tests/wait.ts", change: "renamed", added: 1, removed: 1, hunks: "-export const SLOW = 500;\n+export const SLOW = 0;" },
+          ],
+        };
+      if (asked.verb === "rename") {
+        Object.assign(row(asked.thread), { title: asked.title });
+        publish();
+        return {};
+      }
+      if (asked.verb === "archive") {
+        threads.splice(threads.findIndex((t) => t.id === asked.thread), 1);
+        chats.delete(asked.thread);
+        publish();
+        return {};
+      }
+      if (asked.verb === "photo") return { photo: "0".repeat(32) };
       const chat = chats.get(asked.thread);
       if (!chat) return {};
+      if (asked.verb === "unqueue" || asked.verb === "sendNow") return {};
+      if (asked.verb === "tuning") return { tuning: tuned };
+      if (asked.verb === "tune") return { tuning: (tuned = { ...tuned, ...(asked.model ? { model: asked.model } : {}), ...(asked.effort ? { effort: asked.effort } : {}), ...(asked.boost === undefined ? {} : { boost: asked.boost }) }) };
       const at = new Date().toISOString();
       if (asked.verb === "reply") {
         chats.set(asked.thread, { ...chat, working: true, messages: [...chat.messages, say("user", asked.text)] });

@@ -4,7 +4,7 @@ export const words = {
   appName: "CommandSlate",
 
   connectTitle: "Your threads, in your pocket",
-  connectWords: "Pair this phone with CommandSlate on your computer. On the computer, open Settings, then Environments, then Your phone, and show the code.",
+  connectWords: "Pair this phone with CommandSlate on your computer. On the computer, open Settings, then Phone, and show the code.",
   scan: "Scan the code",
   paste: "Paste a pairing link",
   pasteHint: "https://your-computer.your-tailnet.ts.net/#pair=…",
@@ -14,7 +14,7 @@ export const words = {
   tailscaleNote: "The phone and the computer need to be on the same Tailscale network, or on the same local network with that turned on in Settings.",
 
   scanTitle: "Point at the code",
-  scanWords: "The code is on your computer, in Settings, Environments, Your phone.",
+  scanWords: "The code is on your computer, in Settings, then Phone.",
   scanNeedsCamera: "CommandSlate needs the camera to read the code.",
   scanAllow: "Allow the camera",
   scanNotOurs: "That code is not a CommandSlate pairing code.",

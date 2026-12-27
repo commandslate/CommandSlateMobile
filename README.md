@@ -10,7 +10,7 @@ no account, no analytics.
 
 ## How it connects
 
-The desktop app already serves phones: Settings > Environments > Your phone
+The desktop app already serves phones: Settings > Phone
 (`client/src/main/phone/` in the CommandSlate repo, and its `docs/phone.md`).
 This app is a second client of that same server, beside the page it serves to a
 phone's browser. Nothing on the desktop changes for it.

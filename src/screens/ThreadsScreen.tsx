@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, GitBranch, GitPullRequest, Moon, Timer, MessagesSquare, Pin, Plus, Search } from "lucide-react-native";
+import { ChevronDown, ChevronRight, GitBranch, GitPullRequest, Moon, Timer, MessagesSquare, Pin, Plus, Search, Users } from "lucide-react-native";
 import { useMemo, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, SectionList, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -8,6 +8,7 @@ import { AgentMark, ProjectTile } from "../ui/Marks";
 import { TAB_BAR_SPACE, TabBar, type Tab } from "../ui/TabBar";
 import { useSession } from "../session";
 import { SearchSheet } from "../ui/MoreSheets";
+import { TeamSheet } from "../ui/TeamSheet";
 import { mono, radius, space, TOUCH, type, useTheme } from "../theme";
 import { Banner, Mark, Skeleton } from "../ui/parts";
 import type { PhoneThread, RowPart, Rows } from "../wire";
@@ -115,7 +116,7 @@ function Part(props: { part: RowPart; thread: PhoneThread; now: number }): React
 }
 
 /** A thread's row, laid out as the computer's Settings > Sidebar > Thread rows has it: its lines, its density and its background. */
-function Row(props: { thread: PhoneThread; rows: Rows; now: number; inProject: boolean; onOpen: () => void }) {
+function Row(props: { thread: PhoneThread; rows: Rows; now: number; inProject: boolean; depth: number; onOpen: () => void }) {
   const { c } = useTheme();
   const { thread, rows } = props;
   const kind = thread.row?.state?.kind;
@@ -133,6 +134,8 @@ function Row(props: { thread: PhoneThread; rows: Rows; now: number; inProject: b
       style={({ pressed }) => ({
         gap: rows.density === "compact" ? 2 : 4,
         paddingVertical: PAD[rows.density],
+        // A sub-thread sits in under the thread it works for.
+        marginLeft: Math.min(props.depth, 3) * 16,
         paddingLeft: space.lg,
         paddingRight: space.lg,
         marginBottom: rows.fill === "none" ? 0 : rows.density === "compact" ? 3 : 5,
@@ -190,12 +193,21 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
   const [query, setQuery] = useState("");
   const sought = query.trim().toLowerCase();
   const [said, setSaid] = useState<string | null>(null);
+  const [team, setTeam] = useState(false);
+  const depths = useMemo(() => new Map<string, number>(), []);
   const sections = useMemo(() => {
+    depths.clear();
     const all = (threads ?? []).filter((one) => shown === null || one.space === shown).filter((one) => !sought || one.title.toLowerCase().includes(sought) || one.space.toLowerCase().includes(sought));
     const waiting = all.filter((one) => one.waiting);
     // The list comes newest first, so a project is placed by its newest thread.
     const byName = new Map<string, PhoneThread[]>();
     for (const one of all) byName.set(one.space, [...(byName.get(one.space) ?? []), one]);
+    // Each sub-thread follows the thread it works for.
+    for (const [name, its] of byName) {
+      const ids = new Set(its.map((one) => one.id));
+      const under = (parent: string, depth: number): PhoneThread[] => its.filter((one) => one.parent === parent).flatMap((one) => (depths.set(one.id, depth), [one, ...(depth < 6 ? under(one.id, depth + 1) : [])]));
+      byName.set(name, its.filter((one) => !one.parent || !ids.has(one.parent)).flatMap((one) => [one, ...under(one.id, 1)]));
+    }
     // A project with no open thread is still a place to start one.
     if (threads && !sought) for (const one of projects) if ((shown === null ? one.name : one.name === shown) && !byName.has(one.name)) byName.set(one.name, []);
     const parts: Part[] = waiting.length > 0 ? [{ key: "waiting", title: t.waitingOnYou, project: false, count: waiting.length, data: waiting }] : [];
@@ -243,6 +255,10 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
               {shown === null ? t.threads : shown || t.noProject}
             </Text>
             <View style={{ flex: 1 }} />
+            <Pressable accessibilityRole="button" accessibilityLabel={t.team} hitSlop={8} onPress={() => setTeam(true)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.sm, height: 34, paddingHorizontal: space.lg, borderRadius: 17, borderWidth: 1, borderColor: c.border, backgroundColor: pressed ? c.raised : c.surface })}>
+              <Users size={15} color={c.text2} />
+              <Text style={{ color: c.text, fontSize: type.small, fontWeight: "600" }}>{t.team}</Text>
+            </Pressable>
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: TOUCH, paddingHorizontal: space.lg, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: radius.xl }}>
             <Search size={16} color={c.text3} />
@@ -285,10 +301,11 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
             <Text style={{ color: c.warning, fontSize: type.small, fontWeight: "600", paddingTop: space.xl + 2, paddingBottom: space.md, paddingHorizontal: space.sm }}>{section.title}</Text>
           )
         }
-        renderItem={({ item, section }) => <Row thread={item} rows={rows} now={now} inProject={section.project || shown !== null} onOpen={() => props.onOpen(item.id)} />}
+        renderItem={({ item, section }) => <Row thread={item} rows={rows} now={now} inProject={section.project || shown !== null} depth={section.project ? (depths.get(item.id) ?? 0) : 0} onOpen={() => props.onOpen(item.id)} />}
       />
       </View>
       {said !== null ? <SearchSheet first={said} onOpen={(thread) => (setSaid(null), props.onOpen(thread))} onClose={() => setSaid(null)} /> : null}
+      {team ? <TeamSheet onClose={() => setTeam(false)} /> : null}
       <TabBar at="threads" waiting={(threads ?? []).filter((one) => one.waiting).length} canNew={projects.length > 0} onTab={props.onTab} onNew={() => props.onNew(projects.find((one) => one.name === shown)?.id)} />
     </SafeAreaView>
   );

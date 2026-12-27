@@ -7,6 +7,7 @@ const MIN = 60_000;
 const ago = (minutes: number) => new Date(Date.now() - minutes * MIN).toISOString();
 
 const demoSides: SideChat[] = [];
+const demoMate: ChatMessage[] = [{ id: "d1", kind: "assistant", text: "I read the limiter change. Two things: the key should include the route, and the test for bursts is missing." } as ChatMessage];
 const demoArchive: Archived[] = [{ id: "a-1", title: "Try the new gateway locally", space: "billing-api", at: "2026-12-20T10:00:00Z" }, { id: "a-2", title: "Old onboarding copy", space: "", at: "2026-12-11T10:00:00Z" }];
 const demoPrefs: SpacePrefs = { access: "full", away: "wait", questions: true, diffBase: "remote", agent: null };
 const demoTerms: Term[] = [{ id: "term1", title: "Terminal 1", running: true, run: false }, { id: "term2", title: "web dev", running: true, run: true }];
@@ -214,6 +215,11 @@ export function demoLink(): Link {
       if (asked.verb === "sides" || asked.verb === "sideAsk") {
         if (asked.verb === "sideAsk") demoSides.push({ id: "s" + (demoSides.length + 1), title: asked.text.slice(0, 40), exchanges: [{ id: "x1", question: asked.text, answer: "From the thread so far: the wait is on the **session cookie**, set in `login.ts`. Nothing else reads it before the redirect.", state: "answered" }] });
         return { sides: [...demoSides] };
+      }
+      if (asked.verb === "team") return { team: [{ id: "m-1", name: "Ada", role: "Reviewer", hue: 210, agent: "claude", space: "billing-api", state: "newReply", caption: "Reviewed the limiter" }, { id: "m-2", name: "Rui", role: "Researcher", hue: 30, agent: "codex", space: "storefront", state: "idle" }] };
+      if (asked.verb === "mate" || asked.verb === "mateSay" || asked.verb === "mateStop") {
+        if (asked.verb === "mateSay") demoMate.push({ id: `u${demoMate.length}`, kind: "user", text: asked.text } as ChatMessage, { id: `a${demoMate.length}`, kind: "assistant", text: "On it. I will read the diff and come back with what I find." } as ChatMessage);
+        return { mate: { working: false, messages: [...demoMate] } };
       }
       if (asked.verb === "archived" || asked.verb === "restore") {
         if (asked.verb === "restore") demoArchive.splice(demoArchive.findIndex((one) => one.id === asked.thread), 1);

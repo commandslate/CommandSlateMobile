@@ -232,8 +232,9 @@ export function demoLink(): Link {
         if (asked.verb === "stashDrop") demoStash.splice(demoStash.findIndex((one) => one.id === asked.stash), 1);
         return { stash: [...demoStash] };
       }
-      if (asked.verb === "accounts" || asked.verb === "account") {
-        if (asked.verb === "account") demoAccount.on = asked.slot;
+      if (asked.verb === "mateShown") return {};
+      if (asked.verb === "accounts" || asked.verb === "account" || asked.verb === "mateAccounts" || asked.verb === "mateAccount") {
+        if (asked.verb === "account" || asked.verb === "mateAccount") demoAccount.on = asked.slot;
         return { accounts: [{ agent: "claude", name: "Claude Code", on: demoAccount.on, slots: [{ id: "a1", name: "", plan: "max", signedIn: true, system: true }, { id: "a2", name: "Work", plan: "team", signedIn: true, system: false }, { id: "a3", name: "", signedIn: false, system: false }] }] };
       }
       if (asked.verb === "mateTune") return {};

@@ -26,6 +26,10 @@ export function MateForm(props: { mate?: Mate; project?: string; onDone: (team: 
   const [name, setName] = useState(props.mate?.name ?? "");
   const [role, setRole] = useState<string | null>(props.mate?.role ?? null);
   const [job, setJob] = useState("");
+  const [mayDo, setMayDo] = useState("");
+  const [style, setStyle] = useState("");
+  // As the record had them, so only words the operator changed are sent.
+  const [had, setHad] = useState({ mayDo: "", style: "" });
   const [hue, setHue] = useState(props.mate?.hue ?? Math.floor(Math.random() * HUES.length));
   const [face, setFace] = useState<Record<string, string | number>>(props.mate?.face ?? { body: any(BODIES), tone: any(TONES), eyes: any(EYES), top: any(TOPS), cheeks: any(CHEEKS) });
   const [agent, setAgent] = useState(props.mate?.agent ?? agents[0]?.id ?? "claude");
@@ -41,6 +45,9 @@ export function MateForm(props: { mate?: Mate; project?: string; onDone: (team: 
         if (!was) return setRole((now) => now ?? done.form?.roles[0] ?? null);
         setRole(was.role ?? null);
         setJob(was.role ? "" : was.job);
+        setMayDo(was.mayDo ?? "");
+        setStyle(was.style ?? "");
+        setHad({ mayDo: was.mayDo ?? "", style: was.style ?? "" });
         setAgent(was.agent);
       },
       () => setRoles([]),
@@ -58,7 +65,7 @@ export function MateForm(props: { mate?: Mate; project?: string; onDone: (team: 
     }
     setBusy(false);
   };
-  const save = () => void run({ verb: "mateSave", ...(props.mate ? { mate: props.mate.id } : { project: props.project ?? "" }), name: name.trim(), ...(role ? { role } : { job: job.trim() }), hue, agent, face });
+  const save = () => void run({ verb: "mateSave", ...(props.mate ? { mate: props.mate.id } : { project: props.project ?? "" }), name: name.trim(), ...(role ? { role } : { job: job.trim() }), ...(mayDo.trim() !== had.mayDo.trim() ? { mayDo: mayDo.trim() } : {}), ...(style.trim() !== had.style.trim() ? { style: style.trim() } : {}), hue, agent, face });
   const off = busy || !name.trim() || (!role && !job.trim());
   const head = (words: string) => <Text style={{ color: c.textOff, fontSize: type.tiny, fontWeight: "700", letterSpacing: 0.6, textTransform: "uppercase" }}>{words}</Text>;
   const chip = (key: string, label: string, on: boolean, onPress: () => void, lead?: React.ReactNode) => (
@@ -95,6 +102,13 @@ export function MateForm(props: { mate?: Mate; project?: string; onDone: (team: 
         ) : (
           <TextInput multiline value={job} onChangeText={setJob} maxLength={4000} placeholder={t.mateJobHint} placeholderTextColor={c.textOff} selectionColor={c.accent} style={{ ...box, minHeight: 96, paddingVertical: space.md, lineHeight: 22, textAlignVertical: "top" }} />
         )}
+      </View>
+
+      <View style={{ gap: space.md }}>
+        {head(t.mateMayDo)}
+        <TextInput multiline value={mayDo} onChangeText={setMayDo} maxLength={4000} placeholder={t.mateMayDoHint} placeholderTextColor={c.textOff} selectionColor={c.accent} style={{ ...box, minHeight: 72, paddingVertical: space.md, lineHeight: 21, textAlignVertical: "top" }} />
+        {head(t.mateStyle)}
+        <TextInput multiline value={style} onChangeText={setStyle} maxLength={4000} placeholder={t.mateStyleHint} placeholderTextColor={c.textOff} selectionColor={c.accent} style={{ ...box, minHeight: 56, paddingVertical: space.md, lineHeight: 21, textAlignVertical: "top" }} />
       </View>
 
       <View style={{ gap: space.md }}>

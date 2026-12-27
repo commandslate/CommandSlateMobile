@@ -1,5 +1,5 @@
 // The team: each teammate with how it stands, and its chat with the operator.
-import { ChevronRight, Plus, Users } from "lucide-react-native";
+import { ChevronRight, CircleUser, Plus, Users } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 
@@ -11,6 +11,7 @@ import type { Act, Mate, MateChat } from "../wire";
 import { ApprovalCard } from "./Asks";
 import { ProposalCard } from "./ProposalCard";
 import { MateHome } from "./MateHome";
+import { AccountSheet } from "./AccountSheet";
 import { words as t } from "../words";
 import { hueColour } from "../face";
 import { Face } from "./Face";
@@ -71,6 +72,7 @@ export function TeamSheet(props: { onClose: () => void; space?: string | null; p
   const [commands, setCommands] = useState<string[]>(MATE_COMMANDS);
   const [clearing, setClearing] = useState(false);
   const [page, setPage] = useState<"chat" | "home">("chat");
+  const [account, setAccount] = useState(false);
   const [team, setTeam] = useState<Mate[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<string | null>(props.first ?? null);
@@ -102,7 +104,7 @@ export function TeamSheet(props: { onClose: () => void; space?: string | null; p
   }, [open, working, read]);
   // The list follows new words only while the reader is at its end.
   const atEnd = useRef(true);
-  const noShown = useCallback(() => Promise.resolve(null), []);
+  const fetchShown = useCallback((message: string) => (open ? ask({ verb: "mateShown", mate: open, message }).then((done) => done.shown ?? null, () => null) : Promise.resolve(null)), [ask, open]);
 
   const mate = team?.find((one) => one.id === open);
   const act = async (verb: "mateStop") => {
@@ -172,7 +174,8 @@ export function TeamSheet(props: { onClose: () => void; space?: string | null; p
         </ScrollView>
       ) : (
         <View style={{ flex: 1 }}>
-          <View style={{ flexDirection: "row", alignSelf: "center", marginTop: space.md, padding: 3, borderRadius: radius.pill, backgroundColor: c.list, borderWidth: 1, borderColor: c.border }}>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.md, marginTop: space.md }}>
+          <View style={{ flexDirection: "row", padding: 3, borderRadius: radius.pill, backgroundColor: c.list, borderWidth: 1, borderColor: c.border }}>
             {(["chat", "home"] as const).map((one) => (
               <Pressable key={one} accessibilityRole="tab" accessibilityState={{ selected: page === one }} onPress={() => (tap(), setPage(one))} style={{ flexDirection: "row", alignItems: "center", gap: space.sm, height: 30, paddingHorizontal: space.xl, borderRadius: radius.pill, backgroundColor: page === one ? c.raised : "transparent" }}>
                 <Text style={{ color: page === one ? c.text : c.text3, fontSize: type.small, fontWeight: "600" }}>{one === "chat" ? t.mateChatTab : t.mateHomeTab}</Text>
@@ -180,11 +183,16 @@ export function TeamSheet(props: { onClose: () => void; space?: string | null; p
               </Pressable>
             ))}
           </View>
+            <Pressable accessibilityRole="button" accessibilityLabel={t.account} hitSlop={6} onPress={() => (tap(), setAccount(true))} style={({ pressed }) => ({ width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: c.border, backgroundColor: pressed ? c.raised : c.list })}>
+              <CircleUser size={17} color={c.text2} />
+            </Pressable>
+          </View>
+          {account && open ? <AccountSheet mate={open} agent={mate?.agent} onClose={() => setAccount(false)} /> : null}
           {page === "home" && mate ? <MateHome mate={mate} chat={chat} onChat={() => setPage("chat")} onThread={props.onThread} /> : null}
           <View style={{ flex: 1, display: page === "home" ? "none" : "flex" }}>
           <ScrollView ref={list} scrollEventThrottle={64} onScroll={({ nativeEvent: e }) => (atEnd.current = e.contentOffset.y + e.layoutMeasurement.height >= e.contentSize.height - 80)} onContentSizeChange={() => atEnd.current && list.current?.scrollToEnd({ animated: false })} contentContainerStyle={{ padding: space.xl, gap: space.lg, flexGrow: 1 }}>
             {!chat ? <ActivityIndicator color={c.text3} style={{ marginTop: space.xxl }} /> : chat.messages.length === 0 && mate ? <Intro mate={mate} /> : null}
-            {chat && chat.messages.length > 0 ? <Timeline nested messages={chat.messages} working={working} workflowRuns={chat.workflowRuns} fetchShown={noShown} /> : working ? <ActivityIndicator size="small" color={c.text3} style={{ alignSelf: "flex-start" }} /> : null}
+            {chat && chat.messages.length > 0 ? <Timeline nested messages={chat.messages} working={working} workflowRuns={chat.workflowRuns} fetchShown={fetchShown} /> : working ? <ActivityIndicator size="small" color={c.text3} style={{ alignSelf: "flex-start" }} /> : null}
           </ScrollView>
           {chat?.drafting !== undefined && !chat.proposal ? <Text style={{ color: c.text3, fontSize: type.small, paddingHorizontal: space.xl, paddingBottom: space.sm }}>{t.proposalDrafting(chat.drafting)}</Text> : null}
           {chat?.approvals?.[0] || chat?.proposal ? (

@@ -14,7 +14,7 @@ import { words as t } from "../words";
 import { AgentMark } from "./Marks";
 import { Sheet } from "./Sheet";
 
-export function AccountSheet(props: { thread: string; agent?: string; onClose: () => void }) {
+export function AccountSheet(props: { thread?: string; /** A teammate's chat, in a thread's place. */ mate?: string; agent?: string; onClose: () => void }) {
   const { c } = useTheme();
   const { ask } = useSession();
   const [accounts, setAccounts] = useState<Accounts[] | null>(null);
@@ -23,17 +23,17 @@ export function AccountSheet(props: { thread: string; agent?: string; onClose: (
 
   useEffect(() => {
     let live = true;
-    ask({ verb: "accounts", thread: props.thread }).then((done) => live && setAccounts(done.accounts ?? []), () => live && setSaid(t.accountsFailed));
+    ask(props.mate ? { verb: "mateAccounts", mate: props.mate } : { verb: "accounts", thread: props.thread ?? "" }).then((done) => live && setAccounts(done.accounts ?? []), () => live && setSaid(t.accountsFailed));
     return () => {
       live = false;
     };
-  }, [ask, props.thread]);
+  }, [ask, props.thread, props.mate]);
 
   const move = (agent: string, slot: string, all?: true) => {
     tap();
     setBusy(true);
     setSaid(null);
-    ask({ verb: "account", thread: props.thread, agent, slot, ...(all ? { all } : {}) }).then(
+    ask(props.mate ? { verb: "mateAccount", mate: props.mate, agent, slot } : { verb: "account", thread: props.thread ?? "", agent, slot, ...(all ? { all } : {}) }).then(
       (done) => (setAccounts(done.accounts ?? []), setBusy(false), all && setSaid(t.accountAllDone)),
       (error) => (setBusy(false), setSaid(error instanceof NotDone && error.message ? t.notSent(error.message) : t.notSentUnknown)),
     );
@@ -58,7 +58,7 @@ export function AccountSheet(props: { thread: string; agent?: string; onClose: (
               {one.slots.map((slot) => {
                 const on = slot.id === one.on;
                 const name = slot.name || (slot.system ? t.accountSystem : t.accountNumber(added.indexOf(slot) + 1));
-                const note = [slot.plan, !slot.signedIn ? t.accountSignedOut : null, slot.limited ? t.accountLimited : null, on ? t.accountOnThread : null].filter(Boolean).join("  ·  ");
+                const note = [slot.plan, !slot.signedIn ? t.accountSignedOut : null, slot.limited ? t.accountLimited : null, on ? (props.mate ? t.accountOnBot : t.accountOnThread) : null].filter(Boolean).join("  ·  ");
                 return (
                   <Pressable key={slot.id} accessibilityRole="button" accessibilityState={{ selected: on, disabled: !slot.signedIn || busy }} disabled={!slot.signedIn || busy || on} onPress={() => move(one.agent, slot.id)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.lg, minHeight: TOUCH + 12, paddingHorizontal: space.xl, opacity: slot.signedIn ? 1 : 0.5, backgroundColor: pressed ? c.raised : "transparent", borderTopWidth: 1, borderTopColor: c.border })}>
                     <View style={{ width: 3, height: 26, borderRadius: 2, backgroundColor: on ? c.accent : "transparent" }} />
@@ -76,7 +76,7 @@ export function AccountSheet(props: { thread: string; agent?: string; onClose: (
                   </Pressable>
                 );
               })}
-              {one.on && one.slots.some((slot) => slot.id === one.on && slot.signedIn) ? (
+              {!props.mate && one.on && one.slots.some((slot) => slot.id === one.on && slot.signedIn) ? (
                 <Pressable accessibilityRole="button" disabled={busy} onPress={() => move(one.agent, one.on!, true)} style={({ pressed }) => ({ minHeight: TOUCH, justifyContent: "center", paddingHorizontal: space.xl, borderTopWidth: 1, borderTopColor: c.border, backgroundColor: pressed ? c.raised : "transparent" })}>
                   <Text style={{ color: c.accent, fontSize: type.small, fontWeight: "600" }}>{t.accountAll}</Text>
                 </Pressable>

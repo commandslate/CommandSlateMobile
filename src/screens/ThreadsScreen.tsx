@@ -204,7 +204,9 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
     const all = (threads ?? []).filter((one) => shown === null || one.space === shown).filter((one) => !sought || one.title.toLowerCase().includes(sought) || one.space.toLowerCase().includes(sought));
     // Put away, for a time or until something moves: out of the lists, in a part of their own.
     const away = all.filter((one) => one.away && !one.waiting);
-    const all2 = all.filter((one) => !away.includes(one));
+    // A thread a listed teammate started sits under that teammate's row.
+    const owned = new Set(mates.map((one) => one.id));
+    const all2 = all.filter((one) => !away.includes(one) && !(one.mate && owned.has(one.mate) && !sought));
     const waiting = all.filter((one) => one.waiting);
     // The list comes newest first, so a project is placed by its newest thread.
     const byName = new Map<string, PhoneThread[]>();
@@ -225,7 +227,7 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
     // Shut until asked for: these are the ones set aside.
     if (away.length > 0) parts.push({ key: "away", title: t.putAway, project: false, count: away.length, data: shut.has("away") ? away : [] });
     return parts;
-  }, [threads, projects, shut, sought, shown]);
+  }, [threads, projects, shut, sought, shown, mates]);
   const toggle = (key: string) =>
     setShut((was) => {
       const next = new Set(was);
@@ -308,8 +310,12 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
               ? null
               : mates
                   .filter((one, at) => one.project === section.id && mates.findIndex((other) => other.id === one.id) === at)
-                  .map((one) => (
-                    <Pressable key={one.id} accessibilityRole="button" onPress={() => (tap(), setTeam({ space: one.space, project: section.id, first: one.id }))} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: TOUCH, paddingHorizontal: space.sm, borderRadius: radius.lg, backgroundColor: pressed ? c.raised : "transparent" })}>
+                  .map((one) => {
+                    const its = sought ? [] : (threads ?? []).filter((thread) => thread.mate === one.id && !thread.away);
+                    const wide = shut.has(`all:${one.id}`);
+                    return (
+                    <View key={one.id}>
+                    <Pressable accessibilityRole="button" onPress={() => (tap(), setTeam({ space: one.space, project: section.id, first: one.id }))} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: TOUCH, paddingHorizontal: space.sm, borderRadius: radius.lg, backgroundColor: pressed ? c.raised : "transparent" })}>
                       <Face face={one.face} hue={one.hue} size={30} state={one.state} />
                       <Text numberOfLines={1} style={{ flexShrink: 1, color: c.text, fontSize: type.small, fontWeight: "600" }}>{one.name}</Text>
                       {one.waiting ? <Text style={{ color: c.warning, fontSize: type.tiny, fontWeight: "700" }}>{t.mateWaiting(one.waiting)}</Text> : null}
@@ -318,7 +324,15 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
                       <AgentMark id={one.agent} size={13} />
                       <Text numberOfLines={1} style={{ maxWidth: 130, color: c.text3, fontSize: type.tiny }}>{one.model ?? agents.find((agent) => agent.id === one.agent)?.name ?? one.agent}</Text>
                     </Pressable>
-                  ))}
+                    {(wide ? its : its.slice(0, 3)).map((thread) => <Row key={thread.id} thread={thread} rows={rows} now={now} inProject depth={1} onOpen={() => props.onOpen(thread.id)} onHold={() => setHeld(thread.id)} />)}
+                    {its.length > 3 ? (
+                      <Pressable accessibilityRole="button" onPress={() => toggle(`all:${one.id}`)} style={{ minHeight: 32, justifyContent: "center", paddingLeft: space.xxl + space.md }}>
+                        <Text style={{ color: c.text3, fontSize: type.tiny, fontWeight: "600" }}>{wide ? t.mateFewerThreads : t.mateMoreThreads(its.length - 3)}</Text>
+                      </Pressable>
+                    ) : null}
+                    </View>
+                    );
+                  })}
             </View>
           ) : (
             <Text style={{ color: c.warning, fontSize: type.small, fontWeight: "600", paddingTop: space.xl + 2, paddingBottom: space.md, paddingHorizontal: space.sm }}>{section.title}</Text>

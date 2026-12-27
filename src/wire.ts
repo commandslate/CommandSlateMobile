@@ -7,6 +7,8 @@ export const PATHS = { begin: "/api/pair/begin", wait: "/api/pair/wait", act: "/
 export const PAIR_FRAGMENT = "pair=";
 
 export type PhoneThread = {
+  /** The teammate that started it. */
+  mate?: string;
   id: string;
   title: string;
   /** The space it is in; empty for a thread with none. */
@@ -241,13 +243,16 @@ export type Act =
   | { verb: "group"; thread: string; group?: string }
   | { verb: "insights" }
   | { verb: "mateForm"; mate?: string }
-  | { verb: "mateSave"; mate?: string; project?: string; name: string; role?: string; job?: string; hue: number; agent: string; face: Record<string, string | number> }
+  | { verb: "mateSave"; mayDo?: string; style?: string; mate?: string; project?: string; name: string; role?: string; job?: string; hue: number; agent: string; face: Record<string, string | number> }
   | { verb: "mateRemove"; mate: string }
   | { verb: "team" }
   | { verb: "mate"; mate: string }
   | { verb: "mateSay"; mate: string; text: string; photos?: string[]; refs?: string[] }
   | { verb: "mateTune"; mate: string; agent?: string; model?: string; effort?: string }
   | { verb: "mateClear"; mate: string }
+  | { verb: "mateShown"; mate: string; message: string }
+  | { verb: "mateAccounts"; mate: string }
+  | { verb: "mateAccount"; mate: string; agent: string; slot: string }
   | { verb: "mateHome"; mate: string }
   | { verb: "mateAuto"; mate: string; automation: string; paused?: boolean; run?: true }
   | { verb: "mateMemory"; mate: string }
@@ -312,6 +317,6 @@ export type Mate = { waiting?: number; effort?: string; project?: string; face?:
 export type Archived = { id: string; title: string; space: string; at: string };
 export type Hit = { thread: string; title: string; space: string; mine: boolean; at: number; text: string; start: number; end: number };
 export type Usage = { agent: string; name: string; known: boolean; percent?: number; window?: string; reset?: string; windows: { label: string; percent: number; reset?: string }[] };
-export type Done = { home?: MateHomeData; memory?: { text: string; canUndo: boolean }; accounts?: Accounts[]; stash?: Stashed[]; form?: { roles: string[]; mate?: { name: string; role?: string; job: string; hue: number; agent: string; face: Record<string, string | number> } }; groups?: Group[]; insights?: Insights; team?: Mate[]; mate?: MateChat; archived?: Archived[]; hits?: Hit[]; more?: boolean; usage?: Usage[]; prefs?: { space?: SpacePrefs }; opened?: string; prs?: Requests[]; sides?: SideChat[]; terms?: Term[]; term?: { text: string; running: boolean }; checks?: Checks[]; folder?: { entries: FileEntry[]; cut: boolean }; file?: PhoneFile; saved?: { ok: true; version: string } | { ok: false; why: string }; git?: GitRepo[]; gitDone?: { ok: boolean; message: string }; runs?: PhoneRun[]; preview?: string; shown?: Shown; page?: ChatUpdate; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
+export type Done = { home?: MateHomeData; memory?: { text: string; canUndo: boolean }; accounts?: Accounts[]; stash?: Stashed[]; form?: { roles: string[]; mate?: { mayDo?: string; style?: string; name: string; role?: string; job: string; hue: number; agent: string; face: Record<string, string | number> } }; groups?: Group[]; insights?: Insights; team?: Mate[]; mate?: MateChat; archived?: Archived[]; hits?: Hit[]; more?: boolean; usage?: Usage[]; prefs?: { space?: SpacePrefs }; opened?: string; prs?: Requests[]; sides?: SideChat[]; terms?: Term[]; term?: { text: string; running: boolean }; checks?: Checks[]; folder?: { entries: FileEntry[]; cut: boolean }; file?: PhoneFile; saved?: { ok: true; version: string } | { ok: false; why: string }; git?: GitRepo[]; gitDone?: { ok: boolean; message: string }; runs?: PhoneRun[]; preview?: string; shown?: Shown; page?: ChatUpdate; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
 
 export type Answer = { dismissed: true } | { selected: string[]; freeText?: string };

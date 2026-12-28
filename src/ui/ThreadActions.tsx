@@ -1,5 +1,5 @@
 // What a long press on a thread offers, without opening it: pin, snooze,
-// put away, move to a group, archive.
+// tidy away, move to a group, archive.
 import { AlarmClock, AlarmClockOff, Archive, Check, ChevronRight, FolderTree, Inbox, MonitorUp, Pin, PinOff, X } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";

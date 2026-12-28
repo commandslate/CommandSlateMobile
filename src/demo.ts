@@ -53,6 +53,9 @@ function sample(): { threads: PhoneThread[]; chats: Map<string, Chat> } {
     { id: "t7", title: "New thread", space: "billing-api", working: false, at: ago(60 * 24 * 5), row: { provider: "codex", asleep: true } },
     { id: "t8", title: "Look into slow refunds", space: "billing-api", computer: "Attic Linux box", working: false, at: ago(60 * 30) },
     { id: "t5", title: "Tidy the onboarding copy", space: "storefront", working: false, at: ago(60 * 26), row: { provider: "claude", repo: "storefront-web", branch: "copy/onboarding", ci: "passed", request: { label: "#41", merged: true }, state: { kind: "merged" }, asleep: true } },
+    { id: "t10", title: "Retry failed webhooks", space: "billing-api", working: false, away: "tidied", at: ago(60 * 24 * 6), row: { provider: "claude", repo: "billing-api", branch: "feat/webhook-retry", request: { label: "#44", merged: true }, state: { kind: "merged" }, asleep: true } },
+    { id: "t11", title: "Test the webhook retries", space: "billing-api", parent: "t10", working: false, at: ago(60 * 24 * 6), row: { provider: "codex", asleep: true } },
+    { id: "t12", title: "Renew the font licence", space: "design-system", working: false, away: "snoozed", until: Date.now() + 26 * 60 * MIN, at: ago(60 * 50), row: { provider: "claude", asleep: true } },
   ];
   const chats = new Map<string, Chat>();
   chats.set("t1", {
@@ -314,7 +317,8 @@ export function demoLink(): Link {
         return {};
       }
       if (asked.verb === "archive") {
-        threads.splice(threads.findIndex((t) => t.id === asked.thread), 1);
+        const [gone] = threads.splice(threads.findIndex((t) => t.id === asked.thread), 1);
+        if (gone) demoArchive.unshift({ id: gone.id, title: gone.title, space: gone.space, at: new Date().toISOString() });
         chats.delete(asked.thread);
         publish();
         return {};
@@ -345,7 +349,15 @@ export function demoLink(): Link {
         if (asked.verb === "sideAsk") demoSides.push({ id: "s" + (demoSides.length + 1), title: asked.text.slice(0, 40), exchanges: [{ id: "x1", question: asked.text, answer: "From the thread so far: the wait is on the **session cookie**, set in `login.ts`. Nothing else reads it before the redirect.", state: "answered" }] });
         return { sides: [...demoSides] };
       }
-      if (asked.verb === "snooze" || asked.verb === "tidy") return {};
+      if (asked.verb === "snooze" || asked.verb === "tidy") {
+        const one = row(asked.thread);
+        delete one.away;
+        delete one.until;
+        if (asked.verb === "tidy" && asked.tidied) one.away = "tidied";
+        if (asked.verb === "snooze" && asked.hours > 0) Object.assign(one, { away: "snoozed", until: Date.now() + asked.hours * 60 * MIN });
+        publish();
+        return {};
+      }
       if (asked.verb === "groups" || asked.verb === "group") {
         if (asked.verb === "group") for (const one of demoGroups) one.on = one.id === asked.group;
         return { groups: demoGroups.map((one) => ({ ...one })) };
@@ -384,7 +396,11 @@ export function demoLink(): Link {
         return { mate: { working: false, messages: asked.mate === "m-3" ? [] : [...demoMate], ...(demoProposal.open && asked.mate === "m-1" ? { proposal: { id: "p1", title: "Key the limiter by route", brief: "The rate limiter keys on the caller alone, so one busy route starves the rest.\n\nKey it by caller and route, and add the missing burst test.", repo: "billing-api", branch: "fix/limiter-route-key", busy: false } } : {}) } };
       }
       if (asked.verb === "archived" || asked.verb === "restore") {
-        if (asked.verb === "restore") demoArchive.splice(demoArchive.findIndex((one) => one.id === asked.thread), 1);
+        if (asked.verb === "restore") {
+          const [back] = demoArchive.splice(demoArchive.findIndex((one) => one.id === asked.thread), 1);
+          if (back) threads.push({ id: back.id, title: back.title, space: back.space, working: false, at: back.at });
+          publish();
+        }
         return { archived: [...demoArchive] };
       }
       if (asked.verb === "pin") return {};

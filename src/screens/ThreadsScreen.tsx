@@ -12,6 +12,7 @@ import { MakingRows } from "../ui/MakingRows";
 import { SearchSheet } from "../ui/MoreSheets";
 import { BotsFold, ProjectHead } from "../ui/ProjectHead";
 import { TeamSheet } from "../ui/TeamSheet";
+import { ArchiveFold, ShelfBar, wakeTime, type Shelf } from "../ui/Shelves";
 import { ThreadActions } from "../ui/ThreadActions";
 import { MARK_COLUMN, MARK_GAP, ROW_PAD, ThreadRow } from "../ui/ThreadRow";
 import { radius, space, TOUCH, type, useTheme } from "../theme";
@@ -19,8 +20,20 @@ import { Banner, Skeleton } from "../ui/parts";
 import { LOCAL, type Mate, type PhoneThread } from "../wire";
 import { words as t } from "../words";
 
-/** [id]: the project a thread can be started in from this part's heading. */
-type Part = { key: string; title: string; project: boolean; id?: string; count: number; data: PhoneThread[] };
+/** [id]: the project a thread can be started in from this part's heading. [shelf]: it is out of the list, under a bar at its foot; [note], what that says while shut. */
+type Part = { key: string; title: string; project: boolean; id?: string; shelf?: Exclude<Shelf, "archive">; note?: string; count: number; data: PhoneThread[] };
+
+/** The top thread [one] is listed under. Snoozing and tidying are kept on it alone, so its sub-threads stand wherever it does. */
+function topOf(one: PhoneThread, byId: ReadonlyMap<string, PhoneThread>): PhoneThread {
+  const seen = new Set([one.id]);
+  let at = one;
+  for (;;) {
+    const up = at.parent ? byId.get(at.parent) : undefined;
+    if (!up || seen.has(up.id)) return at;
+    seen.add(up.id);
+    at = up;
+  }
+}
 
 /** Every open thread: those waiting on the operator first, then each project's, as the desktop's side rail has them. */
 export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: (project?: string, computer?: string) => void; /** [retry]: a clone that failed, to try again. */ onNewProject: (retry?: string) => void; onTab: (tab: Tab) => void }) {
@@ -50,7 +63,7 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
   }, [projects, threads]);
   const shown = picked !== null && rail.some((one) => one.name === picked) ? picked : null;
   // Which computer each thread runs on: a thread names a paired one, and is this one's when it names none.
-  const placeOf = (one: PhoneThread) => (one.computer === undefined ? LOCAL : (environments.find((env) => env.id !== LOCAL && env.name === one.computer)?.id ?? one.computer));
+  const placeOf = (one: { computer?: string }) => (one.computer === undefined ? LOCAL : (environments.find((env) => env.id !== LOCAL && env.name === one.computer)?.id ?? one.computer));
   const [on, setOn] = useState<string | null>(null);
   const computer = environments.length > 1 ? (environments.find((one) => one.id === on) ?? null) : null;
   const counts = new Map<string, number>();
@@ -66,25 +79,39 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
     if (team === null) ask({ verb: "team" }).then((done) => setMates(done.team ?? []), () => undefined);
   }, [ask, team]);
   const depths = useMemo(() => new Map<string, number>(), []);
+  /** The top thread of each one that is snoozed or tidied away, by itself or with the thread it works for. */
+  const away = useMemo(() => {
+    const byId = new Map((threads ?? []).map((one) => [one.id, one]));
+    return new Map((threads ?? []).map((one) => [one.id, topOf(one, byId)] as const).filter(([, top]) => top.away));
+  }, [threads]);
+  /** The one shelf that is open. A search opens every one, so nothing it finds is out of sight. */
+  const [shelf, setShelf] = useState<Shelf | null>(null);
+  const opens = (one: Shelf) => sought !== "" || shelf === one;
+  const flip = (one: Shelf) => setShelf((was) => (was === one ? null : one));
+  /** Whether the project, the computer and the search leave [one] in. */
+  const keeps = (one: { title: string; space: string; computer?: string }) => (shown === null || one.space === shown) && (computer === null || placeOf(one) === computer.id) && (!sought || one.title.toLowerCase().includes(sought) || one.space.toLowerCase().includes(sought));
+  const listed = useMemo(() => (threads ?? []).map((one) => one.id).sort().join(), [threads]);
   const sections = useMemo(() => {
     depths.clear();
-    const all = (threads ?? []).filter((one) => (shown === null || one.space === shown) && (computer === null || placeOf(one) === computer.id)).filter((one) => !sought || one.title.toLowerCase().includes(sought) || one.space.toLowerCase().includes(sought));
-    // Put away, for a time or until something moves: out of the lists, in a part of their own.
-    const away = all.filter((one) => one.away && !one.waiting);
+    const all = (threads ?? []).filter(keeps);
     // A thread a listed bot started sits under that bot's row; another computer's list has no bots.
     const owned = new Set(sought || (computer !== null && computer.id !== LOCAL) ? [] : mates.map((one) => one.id));
     const waiting = all.filter((one) => one.waiting);
     // One that waits is at the top already; said twice, the list would be mostly repeats.
-    const all2 = all.filter((one) => !away.includes(one) && !one.waiting && !(one.mate && owned.has(one.mate)));
+    const all2 = all.filter((one) => !away.has(one.id) && !one.waiting && !(one.mate && owned.has(one.mate)));
     // The list comes newest first, so a project is placed by its newest thread.
     const byName = new Map<string, PhoneThread[]>();
     for (const one of all2) byName.set(one.space, [...(byName.get(one.space) ?? []), one]);
     // Each sub-thread follows the thread it works for.
-    for (const [name, its] of byName) {
+    const heads = (its: PhoneThread[]) => {
       const ids = new Set(its.map((one) => one.id));
+      return its.filter((one) => !one.parent || !ids.has(one.parent));
+    };
+    const nested = (its: PhoneThread[]) => {
       const under = (parent: string, depth: number): PhoneThread[] => its.filter((one) => one.parent === parent).flatMap((one) => (depths.set(one.id, depth), [one, ...(depth < 6 ? under(one.id, depth + 1) : [])]));
-      byName.set(name, its.filter((one) => !one.parent || !ids.has(one.parent)).flatMap((one) => [one, ...under(one.id, 1)]));
-    }
+      return heads(its).flatMap((one) => [one, ...under(one.id, 1)]);
+    };
+    for (const [name, its] of byName) byName.set(name, nested(its));
     // A project with no open thread is still a place to start one, but says nothing of one computer.
     if (threads && !sought && (computer === null || shown !== null)) for (const one of projects) if ((shown === null ? one.name : one.name === shown) && !byName.has(one.name)) byName.set(one.name, []);
     const parts: Part[] = waiting.length > 0 ? [{ key: "waiting", title: t.waitingOnYou, project: false, count: waiting.length, data: waiting }] : [];
@@ -92,10 +119,17 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
       const key = `project:${name}`;
       parts.push({ key, title: name || t.noProject, project: true, id: projects.find((one) => one.name === name)?.id, count: its.length, data: shown === null && shut.has(key) ? [] : its });
     }
-    // Shut until asked for: these are the ones set aside.
-    if (away.length > 0) parts.push({ key: "away", title: t.putAway, project: false, count: away.length, data: shut.has("away") ? away : [] });
+    for (const one of ["snoozed", "tidied"] as const) {
+      const its = all.filter((thread) => away.get(thread.id)?.away === one && !thread.waiting);
+      if (its.length === 0) continue;
+      const until = (thread: PhoneThread) => away.get(thread.id)?.until ?? 0;
+      // The next to come back first.
+      if (one === "snoozed") its.sort((a, b) => until(a) - until(b));
+      const next = one === "snoozed" ? until(its[0]!) : 0;
+      parts.push({ key: one, title: t.shelf[one], project: false, shelf: one, note: next ? t.shelfNext(wakeTime(next, now)) : undefined, count: heads(its).length, data: opens(one) ? nested(its) : [] });
+    }
     return parts;
-  }, [threads, projects, shut, sought, shown, computer, mates]);
+  }, [threads, projects, environments, shut, shelf, away, sought, shown, computer, mates, now]);
   // Bots run on the paired computer alone, so another one's list has none.
   const matesOf = (project: string | undefined) => (computer !== null && computer.id !== LOCAL ? [] : mates).filter((one, at) => one.project === project && mates.findIndex((other) => other.id === one.id) === at);
   const agentName = (id: string) => agents.find((agent) => agent.id === id)?.name ?? id;
@@ -144,12 +178,15 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
           </View>
         }
         ListFooterComponent={
-          sought.length >= 2 ? (
+          <View>
+          {threads ? <ArchiveFold open={opens("archive")} now={now} listed={listed} keeps={keeps} onToggle={() => flip("archive")} /> : null}
+          {sought.length >= 2 ? (
             <Pressable accessibilityRole="button" onPress={() => setSaid(query.trim())} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: TOUCH, marginTop: space.lg, marginHorizontal: space.md, paddingHorizontal: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, backgroundColor: pressed ? c.raised : c.surface })}>
               <Search size={16} color={c.text2} />
               <Text numberOfLines={1} style={{ flex: 1, color: c.text, fontSize: type.small, fontWeight: "600" }}>{t.searchSaidFor(query.trim())}</Text>
             </Pressable>
-          ) : undefined
+          ) : null}
+          </View>
         }
         ListEmptyComponent={!threads ? <View style={{ paddingHorizontal: ROW_PAD }}><Skeleton rows={6} /></View> : <Text style={{ color: c.text3, fontSize: type.base, lineHeight: 22, paddingTop: space.xxl, paddingHorizontal: ROW_PAD }}>{sought ? t.noMatches : t.noThreads}</Text>}
         renderSectionHeader={({ section }) =>
@@ -173,7 +210,7 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
                   onToggle={() => toggle(`bots:${section.key}`)}
                   onOpen={(mate) => setTeam({ space: mate.space, project: section.id, first: mate.id })}
                   under={(mate) => {
-                    const its = sought ? [] : (threads ?? []).filter((thread) => thread.mate === mate.id && !thread.away && !thread.waiting);
+                    const its = sought ? [] : (threads ?? []).filter((thread) => thread.mate === mate.id && !away.has(thread.id) && !thread.waiting);
                     const wide = shut.has(`all:${mate.id}`);
                     return (
                       <>
@@ -191,6 +228,8 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
                 />
               )}
             </View>
+          ) : section.shelf ? (
+            <ShelfBar shelf={section.shelf} count={section.count} open={opens(section.shelf)} note={section.note} onToggle={() => flip(section.shelf!)} />
           ) : (
             <Text style={{ color: c.warning, fontSize: type.small, fontWeight: "600", paddingTop: space.xl + 2, paddingBottom: space.sm, paddingHorizontal: ROW_PAD }}>{section.title}</Text>
           )
@@ -202,7 +241,8 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
             now={now}
             project={section.project || shown !== null ? undefined : item.space}
             computer={computer === null ? item.computer : undefined}
-            depth={section.project ? (depths.get(item.id) ?? 0) : 0}
+            note={section.shelf === "snoozed" && item.until ? t.snoozedUntil(wakeTime(item.until, now)) : undefined}
+            depth={section.project || section.shelf ? (depths.get(item.id) ?? 0) : 0}
             first={index === 0 && (!section.project || matesOf(section.id).length === 0)}
             last={index === section.data.length - 1}
             agentName={agentName}

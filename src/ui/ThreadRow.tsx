@@ -48,8 +48,8 @@ function stateOf(thread: PhoneThread, now: number): string {
   return thread.row?.state ? (t.rowState[thread.row.state.kind] ?? "") : "";
 }
 
-/** [project]: the project to name on it, where the list around it does not. [computer]: the computer to name on it, likewise. [depth]: how far under the thread it works for. [first] and [last] round the card it is part of. */
-export function ThreadRow(props: { thread: PhoneThread; rows: Rows; now: number; project?: string; computer?: string; depth: number; first: boolean; last: boolean; agentName: (id: string) => string; onOpen: () => void; onHold: () => void }) {
+/** [project]: the project to name on it, where the list around it does not. [computer]: the computer to name on it, likewise. [note]: what the list it is in says of it, first. [depth]: how far under the thread it works for. [first] and [last] round the card it is part of. */
+export function ThreadRow(props: { thread: PhoneThread; rows: Rows; now: number; project?: string; computer?: string; note?: string; depth: number; first: boolean; last: boolean; agentName: (id: string) => string; onOpen: () => void; onHold: () => void }) {
   const { c } = useTheme();
   const { thread, rows } = props;
   const row = thread.row ?? {};
@@ -63,6 +63,7 @@ export function ThreadRow(props: { thread: PhoneThread; rows: Rows; now: number;
   const state = stateOf(thread, props.now);
   const colour = waits ? c.warning : going ? c.accent : kind === "ready" ? c.success : kind === "merged" ? c.accent : c.text3;
   const facts = [
+    props.note ? { words: props.note } : null,
     state && (waits || going || shows("state")) ? { words: state, colour } : null,
     props.project ? { words: props.project } : null,
     row.repo && shows("repo") ? { words: row.moreRepos ? t.rowMoreRepos(row.repo, row.moreRepos) : row.repo } : null,

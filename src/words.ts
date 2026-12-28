@@ -191,6 +191,8 @@ export const words = {
   spendByThread: "Most spent",
   team: "Team",
   teamMate: "Teammate",
+  teamFold: "Bots",
+  teamWaiting: (n: number) => (n === 1 ? "1 bot needs you" : `${n} bots need you`),
   teamAll: "All",
   pickProject: "Pick a project",
   mateAdd: "Add teammate",

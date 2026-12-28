@@ -35,6 +35,9 @@ function sample(): { threads: PhoneThread[]; chats: Map<string, Chat> } {
     { id: "t2", title: "Add dark mode to the invoice page", space: "storefront", waiting: "question", working: true, at: ago(4), row: { provider: "codex", repo: "storefront-web", moreRepos: 1, branch: "feat/invoice-dark", diff: { added: 118, removed: 31 }, state: { kind: "questions", count: 1 } } },
     { id: "t3", title: "Upgrade the payments SDK", space: "billing-api", working: true, at: ago(2), row: { provider: "claude", repo: "billing-api", branch: "chore/payments-sdk-9", diff: { added: 230, removed: 187 }, ci: "failed", request: { label: "#48", merged: false }, ticket: "PAY-212", state: { kind: "worked" } } },
     { id: "t4", title: "Write release notes for 2.4", space: "", working: false, at: ago(55), row: { provider: "claude", state: { kind: "ready" }, asleep: true } },
+    { id: "t6", title: "Plan the spring sale page", space: "storefront", working: true, at: ago(1), row: { provider: "claude", model: "opus" } },
+    { id: "t7", title: "New thread", space: "billing-api", working: false, at: ago(60 * 24 * 5), row: { provider: "codex", asleep: true } },
+    { id: "t8", title: "Look into slow refunds", space: "billing-api", working: false, at: ago(60 * 30) },
     { id: "t5", title: "Tidy the onboarding copy", space: "storefront", working: false, at: ago(60 * 26), row: { provider: "claude", repo: "storefront-web", branch: "copy/onboarding", ci: "passed", request: { label: "#41", merged: true }, state: { kind: "merged" }, asleep: true } },
   ];
   const chats = new Map<string, Chat>();

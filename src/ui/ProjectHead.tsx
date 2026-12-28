@@ -1,0 +1,122 @@
+// What stands over a project's threads in the list, as the desktop's sidebar
+// has it: the project's own line, then its bots under a quiet bar that folds
+// them away.
+import { ChevronDown, ChevronRight, Plus } from "lucide-react-native";
+import { Pressable, Text, View } from "react-native";
+
+import { hueColour } from "../face";
+import { radius, space, TOUCH, type, useTheme } from "../theme";
+import { tap } from "../touch";
+import type { Mate, PhoneProject } from "../wire";
+import { words as t } from "../words";
+import { Face } from "./Face";
+import { AgentMark, ProjectTile } from "./Marks";
+import { Spinner } from "./parts";
+import { MARK_COLUMN, MARK_GAP, ROW_PAD } from "./ThreadRow";
+
+/** A face's art fills about 72% of its box, so this size draws it as wide as the marks' column. */
+const FACE = 34;
+
+/** A project's line: a press folds its threads, and the + starts one in it. */
+export function ProjectHead(props: { project: Pick<PhoneProject, "name" | "icon" | "hue">; title: string; count: number; open: boolean; onToggle: () => void; onNew?: () => void }) {
+  const { c } = useTheme();
+  const Chevron = props.open ? ChevronDown : ChevronRight;
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", marginTop: space.lg }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: props.open }}
+        onPress={props.onToggle}
+        style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", gap: MARK_GAP, minHeight: TOUCH + 4, paddingLeft: ROW_PAD, borderRadius: radius.lg, backgroundColor: pressed ? c.raised : "transparent" })}
+      >
+        <ProjectTile project={props.project} size={MARK_COLUMN} />
+        <Text accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1, color: c.text, fontSize: type.large, fontWeight: "600" }}>
+          {props.title}
+        </Text>
+        <Chevron size={14} color={c.text3} />
+        <View style={{ flex: 1 }} />
+        {props.open || props.count === 0 ? null : <Text style={{ paddingRight: ROW_PAD, color: c.textOff, fontSize: type.tiny, fontVariant: ["tabular-nums"] }}>{props.count}</Text>}
+      </Pressable>
+      {props.onNew ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={t.newThreadIn(props.title)} onPress={props.onNew} style={({ pressed }) => ({ width: TOUCH, height: TOUCH, alignItems: "flex-end", justifyContent: "center", paddingRight: ROW_PAD, opacity: pressed ? 0.6 : 1 })}>
+          <Plus size={18} color={c.text3} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+const waits = (mate: Mate) => mate.state === "needsYou" || mate.state === "error";
+
+/** A project's bots, at the top of its card: how many, how many of them need the operator (said folded or not), and the bots while open. */
+export function BotsFold(props: { mates: Mate[]; open: boolean; last: boolean; agentName: (id: string) => string; onToggle: () => void; onOpen: (mate: Mate) => void }) {
+  const { c } = useTheme();
+  const waiting = props.mates.filter(waits).length;
+  const Chevron = props.open ? ChevronDown : ChevronRight;
+  if (props.mates.length === 0) return null;
+  return (
+    <View style={{ backgroundColor: c.surface, overflow: "hidden", borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, borderBottomLeftRadius: props.last ? radius.xl : 0, borderBottomRightRadius: props.last ? radius.xl : 0 }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: props.open }}
+        hitSlop={{ top: 4, bottom: 4 }}
+        onPress={props.onToggle}
+        style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.sm + 2, height: 38, paddingHorizontal: ROW_PAD, backgroundColor: pressed ? c.overlay : "transparent" })}
+      >
+        <Text style={{ color: c.text3, fontSize: type.tiny, fontWeight: "600" }}>{t.teamFold}</Text>
+        <Text style={{ color: c.textOff, fontSize: type.tiny, fontVariant: ["tabular-nums"] }}>{props.mates.length}</Text>
+        {waiting > 0 ? (
+          <Text accessibilityLabel={t.teamWaiting(waiting)} style={{ minWidth: 18, paddingHorizontal: 5, borderRadius: radius.md, overflow: "hidden", textAlign: "center", color: c.warning, backgroundColor: c.warningSubtle, fontSize: type.tiny, fontWeight: "600" }}>
+            {waiting}
+          </Text>
+        ) : null}
+        <View style={{ flex: 1 }} />
+        <Chevron size={14} color={c.text3} />
+      </Pressable>
+      {props.open ? props.mates.map((mate) => <BotRow key={mate.id} mate={mate} model={mate.model ?? props.agentName(mate.agent)} onOpen={() => (tap(), props.onOpen(mate))} />) : null}
+    </View>
+  );
+}
+
+/** One bot on two lines: its name and role, then what it is doing and what it runs on. */
+function BotRow(props: { mate: Mate; model: string; onOpen: () => void }) {
+  const { c } = useTheme();
+  const { mate } = props;
+  const role = mate.role ? (t.teamRoles[mate.role]?.name ?? mate.role) : "";
+  const hue = hueColour(mate.hue);
+  const light = waits(mate) ? (mate.state === "error" ? c.danger : c.warning) : mate.state === "newReply" ? c.accent : null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={props.onOpen}
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: MARK_GAP - 5, minHeight: TOUCH + 6, paddingBottom: 6, paddingLeft: ROW_PAD - 5, paddingRight: ROW_PAD, backgroundColor: pressed ? c.overlay : "transparent" })}
+    >
+      <Face face={mate.face} hue={mate.hue} size={FACE} state={mate.state} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <Text numberOfLines={1} style={{ flexShrink: 1, color: c.text, fontSize: type.base, fontWeight: "600" }}>
+            {mate.name}
+          </Text>
+          {/* A bot named for its role has said it already. */}
+          {role && role !== mate.name ? (
+            <View style={{ paddingHorizontal: 6, borderRadius: radius.pill, borderWidth: 1, borderColor: `${hue}4d`, backgroundColor: `${hue}2e` }}>
+              <Text style={{ color: c.text2, fontSize: 11, lineHeight: 15, fontWeight: "600" }}>{role}</Text>
+            </View>
+          ) : null}
+        </View>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+          {mate.caption ? (
+            <Text numberOfLines={1} style={{ flexShrink: 1, color: c.text3, fontSize: type.small }}>
+              {`${mate.caption}  ·`}
+            </Text>
+          ) : null}
+          <AgentMark id={mate.agent} size={11} />
+          <Text numberOfLines={1} style={{ flexShrink: mate.caption ? 0 : 1, color: c.text3, fontSize: type.small }}>
+            {props.model}
+          </Text>
+        </View>
+      </View>
+      {mate.state === "working" ? <Spinner label={t.teamState.working ?? ""} /> : light ? <View accessibilityLabel={t.teamState[mate.state]} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: light }} /> : null}
+    </Pressable>
+  );
+}

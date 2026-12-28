@@ -1,4 +1,5 @@
 // The small shared parts: a button, a card, a status mark, a banner.
+import { LoaderCircle } from "lucide-react-native";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Animated, Easing, Pressable, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
@@ -63,6 +64,22 @@ export function Skeleton(props: { rows: number }) {
           <View style={{ height: 11, width: row % 2 ? "38%" : "50%", borderRadius: 6, backgroundColor: c.surface }} />
         </View>
       ))}
+    </Animated.View>
+  );
+}
+
+/** A running turn: the desktop's small turning ring, in its working colour. */
+export function Spinner(props: { label: string; size?: number }) {
+  const { c } = useTheme();
+  const turn = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(Animated.timing(turn, { toValue: 1, duration: 900, easing: Easing.linear, useNativeDriver: true }));
+    loop.start();
+    return () => loop.stop();
+  }, [turn]);
+  return (
+    <Animated.View accessible accessibilityLabel={props.label} style={{ transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }] }}>
+      <LoaderCircle size={props.size ?? 13} color={c.warning} />
     </Animated.View>
   );
 }

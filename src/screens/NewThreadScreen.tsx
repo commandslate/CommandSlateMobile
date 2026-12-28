@@ -1,14 +1,14 @@
-import { ChevronLeft } from "lucide-react-native";
 import { useRef, useState } from "react";
-import { Keyboard, KeyboardAvoidingView, Pressable, ScrollView, Text, View } from "react-native";
+import { Keyboard, KeyboardAvoidingView, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { begin, type Begun } from "../begun";
 import { NotDone } from "../client";
 import { useRuns } from "../runs";
 import { useSession } from "../session";
-import { space, TOUCH, type, useTheme } from "../theme";
+import { space, type, useTheme } from "../theme";
 import { Composer } from "../ui/Composer";
+import { TitleBar, useBarHeight } from "../ui/Glass";
 import { ProjectTile } from "../ui/Marks";
 import { Banner } from "../ui/parts";
 import { Starting, type StartStage } from "../ui/Starting";
@@ -28,6 +28,7 @@ export function NewThreadScreen(props: { project?: string; /** The computer whos
   const [sent, setSent] = useState<{ begun: Begun; stage: StartStage } | null>(null);
   const begun = useRef<Begun | null>(null);
   const away = offline || !engine;
+  const [head, setHead] = useBarHeight();
 
   // It works on the repos it is tagged with; with none, as on the desktop, its agent adds the ones the work needs.
   const onBegin = (text: string, photos: number, repos: number) => {
@@ -53,24 +54,16 @@ export function NewThreadScreen(props: { project?: string; /** The computer whos
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingRight: space.xl, paddingLeft: space.sm, minHeight: TOUCH + 8 }}>
-        <Pressable accessibilityRole="button" accessibilityLabel={t.back} hitSlop={6} onPress={props.onBack} style={({ pressed }) => ({ width: TOUCH, height: TOUCH, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
-          <ChevronLeft size={24} color={c.text} />
-        </Pressable>
-        <Text accessibilityRole="header" numberOfLines={1} style={{ flex: 1, color: c.text, fontSize: type.base, fontWeight: "600" }}>
-          {t.newThread}
-        </Text>
-      </View>
-      {offline ? <Banner words={t.offline} /> : engine ? null : <Banner words={t.engineRestarting} />}
+    <SafeAreaView edges={["bottom", "left", "right"]} style={{ flex: 1, backgroundColor: c.bg }}>
+      <TitleBar ground={c.bg} title={t.newThread} foot={offline ? <Banner words={t.offline} /> : engine ? null : <Banner words={t.engineRestarting} />} onBack={props.onBack} onHeight={setHead} />
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         {sent ? (
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: space.xl }}>
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: space.xl, paddingTop: head + space.lg }}>
             <Starting begun={sent.begun} stage={sent.stage} />
           </ScrollView>
         ) : (
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: space.xl, padding: space.xxl, overflow: "hidden" }}>
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: space.xl, padding: space.xxl, paddingTop: head, overflow: "hidden" }}>
           {project ? <ProjectTile project={project} size={56} round={16} /> : null}
           <Text style={{ color: c.text, fontSize: type.title, fontWeight: "600", textAlign: "center" }}>{t.newThreadAsk}</Text>
         </View>

@@ -1,10 +1,11 @@
-import { ChevronLeft, ChevronRight } from "lucide-react-native";
+import { ChevronRight } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useSession } from "../session";
 import { mono, radius, space, TOUCH, type, useTheme } from "../theme";
+import { TitleBar, useBarHeight } from "../ui/Glass";
 import { Banner, Button } from "../ui/parts";
 import type { PhoneDiffFile, PhoneTurn } from "../wire";
 import { words as t } from "../words";
@@ -100,29 +101,22 @@ export function ChangesScreen(props: { thread: string; onBack: () => void }) {
     };
   }, [ask, thread, opened, again]);
 
+  const [head, setHead] = useBarHeight();
   const back = () => (opened ? (setOpened(null), setDiff(null), setFailed(false)) : props.onBack());
   const note = { color: c.text3, fontSize: type.small, textAlign: "center", paddingTop: space.xxl } as const;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingRight: space.xl, paddingLeft: space.sm, minHeight: TOUCH + 8, borderBottomWidth: 1, borderBottomColor: c.border }}>
-        <Pressable accessibilityRole="button" accessibilityLabel={t.back} hitSlop={6} onPress={back} style={({ pressed }) => ({ width: TOUCH, height: TOUCH, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
-          <ChevronLeft size={24} color={c.text} />
-        </Pressable>
-        <View style={{ flex: 1, gap: 1 }}>
-          <Text accessibilityRole="header" numberOfLines={1} style={{ color: c.text, fontSize: type.base, fontWeight: "600" }}>
-            {opened ? t.turnNumber(opened.turn.number) : t.changes}
-          </Text>
-          {opened ? (
-            <Text numberOfLines={1} style={{ color: c.text3, fontSize: type.tiny }}>
-              {opened.repo}
-            </Text>
-          ) : null}
-        </View>
-      </View>
-      {offline ? <Banner words={t.offline} /> : engine ? null : <Banner words={t.engineRestarting} />}
+    <SafeAreaView edges={["bottom", "left", "right"]} style={{ flex: 1, backgroundColor: c.bg }}>
+      <TitleBar
+        ground={c.bg}
+        title={opened ? t.turnNumber(opened.turn.number) : t.changes}
+        under={opened ? <Text numberOfLines={1} style={{ color: c.text3, fontSize: type.tiny }}>{opened.repo}</Text> : null}
+        foot={offline ? <Banner words={t.offline} /> : engine ? null : <Banner words={t.engineRestarting} />}
+        onBack={back}
+        onHeight={setHead}
+      />
 
-      <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.lg }}>
+      <ScrollView scrollIndicatorInsets={{ top: head }} contentContainerStyle={{ padding: space.xl, paddingTop: head + space.lg, gap: space.lg }}>
         {failed ? (
           <View style={{ gap: space.lg, paddingTop: space.xl }}>
             <Text accessibilityRole="alert" style={{ color: c.danger, fontSize: type.small, textAlign: "center" }}>

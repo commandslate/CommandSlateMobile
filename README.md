@@ -118,7 +118,9 @@ needs a development build on a phone (`npx expo run:android`, or
 - `src/ui/`: the parts of those screens. `Sheet` is the one every menu and card
   comes up in, `GrowingInput` the box every message is written in,
   `LiveStrip` the line over it that says what works, and `RepoBar` the
-  thread's repos under it.
+  thread's repos under it. `Glass` is Apple's Liquid Glass (iOS 26 and later)
+  for what floats: the tab bar, and the title bars a screen scrolls away
+  under. Elsewhere it is a plain see-through bubble.
 - `src/begun.ts`: threads this phone just started, until their first message.
 
 ## Rules that matter

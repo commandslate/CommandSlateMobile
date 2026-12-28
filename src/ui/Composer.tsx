@@ -95,7 +95,7 @@ function RiseRow(props: { title: string; note?: string; code?: boolean; icon?: R
  * threads a message can refer to. Send queues behind a running turn; Stop is
  * always there while one runs.
  */
-export function Composer(props: { thread: string; working: boolean; away: boolean; commands: string[]; others: PhoneThread[]; fresh?: boolean; /** Words and pictures alone: a teammate's chat takes no research or diagram mode. */ bare?: boolean; placeholder?: string; tuning?: Tuning; onTune?: (pick: TunePick) => void; where?: Where; /** Only where there is more than one computer to pick from. */ computers?: OnComputer; /** Why nothing can be sent now, said over the box; the draft stays. */ blocked?: string; onPhoto: (data: string) => Promise<string | null>; onSend: (reply: Reply) => Promise<boolean>; onStop: () => void }) {
+export function Composer(props: { thread: string; working: boolean; away: boolean; commands: string[]; others: PhoneThread[]; fresh?: boolean; /** Words and pictures alone: a teammate's chat takes no research or diagram mode. */ bare?: boolean; placeholder?: string; tuning?: Tuning; onTune?: (pick: TunePick) => void; where?: Where; /** Only where there is more than one computer to pick from. */ computers?: OnComputer; /** The computer a thread that is under way runs on, where it is known. */ on?: PhoneEnvironment; /** Why nothing can be sent now, said over the box; the draft stays. */ blocked?: string; onPhoto: (data: string) => Promise<string | null>; onSend: (reply: Reply) => Promise<boolean>; onStop: () => void }) {
   const { c } = useTheme();
   const { thread } = props;
   const [draft, setDraft] = useState<Draft>(() => drafts.get(thread) ?? EMPTY);
@@ -109,7 +109,8 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
   const { where } = props;
   const [place, setPlace] = useState<"project" | "computer" | null>(null);
   const { computers } = props;
-  const noPhotos = computers?.on && !computers.on.photos && computers.on.id !== LOCAL ? computers.on.name : null;
+  const on = computers?.on ?? props.on;
+  const noPhotos = on && !on.photos && on.id !== LOCAL ? on.name : null;
   const here = where?.projects.find((one) => one.id === where.picked);
   const running = tuning?.agents.find((one) => one.id === tuning.agent);
   const model = tuning?.model ?? running?.model;

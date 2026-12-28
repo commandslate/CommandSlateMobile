@@ -100,7 +100,7 @@ export const words = {
   envGone: "Pick a computer",
   envNowOffline: (name: string) => `${name} is offline. Pick another computer, or wait for it to come back.`,
   envNotThere: "The computer picked for this is no longer on your list. Pick another.",
-  envNoPhotos: (name: string) => `Photos can't be sent to ${name} yet. Remove them or pick another computer.`,
+  envNoPhotos: (name: string) => `Photos can't be sent to ${name} yet. Remove them to send this.`,
   envNoPhotosNote: (name: string) => `${name} does not take photos yet.`,
   worktree: "In its own copy",
   worktreeNote: "A fresh worktree on its own branch. Your checkout is left alone.",

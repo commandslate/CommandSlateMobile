@@ -11,6 +11,8 @@ export type PhoneThread = {
   title: string;
   /** The space it is in; empty for a thread with none. */
   space: string;
+  /** The paired computer it runs on, by name; absent for the one this phone is paired with. */
+  computer?: string;
   waiting?: "question" | "approval" | "you";
   /** `you`: what its agent said it needs. */
   note?: string;
@@ -144,7 +146,7 @@ export type ChatUpdate = {
 };
 
 /** A project a thread can be started in. Its id is the computer's own; an empty name is the home of threads with no project. */
-export type PhoneProject = { id: string; name: string; icon?: string; hue?: number; repos?: { id: string; name: string }[] };
+export type PhoneProject = { id: string; name: string; icon?: string; hue?: number; repos?: { id: string; name: string }[]; /** The computer its new threads start on; absent for the one this phone is paired with. */ environment?: string };
 
 /** The chat this app holds. */
 export type Chat = {
@@ -171,11 +173,15 @@ export type Chat = {
 /** An agent a new thread can run on: one installed on the computer. */
 export type PhoneAgent = { id: string; name: string; models?: { id: string; name: string }[]; efforts?: string[]; model?: string; effort?: string; boost?: string };
 
+/** A computer a thread can run on: the one this phone is paired with first (`local`), then those paired with it. Its agents are its own; the first one's are the `agents` event's. */
+export type PhoneEnvironment = { id: string; name: string; ready: boolean; agents?: PhoneAgent[]; photos?: true };
+export const LOCAL = "local";
+
 /** What a thread runs on. */
 export type PhoneTuning = { agent: string; model?: string; effort?: string; boost?: boolean };
 
 /** A new thread, beside its project: its words, what it runs on, the repos it works in and whether in place. */
-export type Start = { text: string; agent?: string; model?: string; effort?: string; boost?: true; repos?: string[]; local?: true; research?: true; diagram?: true; photos?: string[] };
+export type Start = { text: string; environment?: string; agent?: string; model?: string; effort?: string; boost?: true; repos?: string[]; local?: true; research?: true; diagram?: true; photos?: string[] };
 
 /** A turn that changed files, and how much in each repo. */
 export type PhoneTurn = {
@@ -201,6 +207,7 @@ export type News =
   | { event: "threads"; data: PhoneThread[] }
   | { event: "projects"; data: PhoneProject[] }
   | { event: "agents"; data: PhoneAgent[] }
+  | { event: "environments"; data: PhoneEnvironment[] }
   | { event: "chat"; data: ChatUpdate }
   | { event: "gone"; data: { thread: string } }
   | { event: "revoked"; data: Record<string, never> };

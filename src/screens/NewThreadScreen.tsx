@@ -11,14 +11,21 @@ import { Composer, type TunePick } from "../ui/Composer";
 import { ProjectTile } from "../ui/Marks";
 import { Banner } from "../ui/parts";
 import { Starting, type StartStage } from "../ui/Starting";
+import { LOCAL } from "../wire";
 import { words as t } from "../words";
 
 /** A new thread: an empty chat, with its project and what it runs on picked in the box a reply is written in. */
-export function NewThreadScreen(props: { project?: string; onBack: () => void; onStarted: (thread: string) => void }) {
+export function NewThreadScreen(props: { project?: string; computer?: string; onBack: () => void; onStarted: (thread: string) => void }) {
   const { c } = useTheme();
-  const { projects, agents, start, ask, offline, engine } = useSession();
+  const { projects, agents: ours, environments, start, ask, offline, engine } = useSession();
   const [picked, setPicked] = useState<string | undefined>(props.project ?? projects[0]?.id);
   const project = projects.find((one) => one.id === picked) ?? projects[0];
+  // The project's own computer unless another is picked; a thread with no project stays on the paired one.
+  const [on, setOn] = useState<string | undefined>(props.computer);
+  const wanted = project?.name ? (on ?? project.environment ?? LOCAL) : LOCAL;
+  const computer = environments.some((one) => one.id === wanted) ? wanted : LOCAL;
+  const there = computer === LOCAL ? undefined : environments.find((one) => one.id === computer);
+  const agents = there ? (there.agents ?? []) : ours;
   const [local, setLocal] = useState(false);
   /** Undefined leaves the pick to the computer. */
   const [tuned, setTuned] = useState<{ agent?: string; model?: string; effort?: string; boost?: true }>({});
@@ -45,7 +52,7 @@ export function NewThreadScreen(props: { project?: string; onBack: () => void; o
     if (!project) return false;
     setSent((was) => was && { ...was, stage: "thread" });
     try {
-      const thread = await start(project.id, { ...reply, ...tuned, ...(repos.length > 0 ? { repos, ...(local ? { local: true as const } : {}) } : {}) });
+      const thread = await start(project.id, { ...reply, ...tuned, ...(there ? { environment: there.id } : {}), ...(repos.length > 0 ? { repos, ...(local ? { local: true as const } : {}) } : {}) });
       if (begun.current) begin(thread, begun.current);
       props.onStarted(thread);
       return true;
@@ -77,6 +84,7 @@ export function NewThreadScreen(props: { project?: string; onBack: () => void; o
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: space.xl, padding: space.xxl }}>
           {project ? <ProjectTile project={project} size={56} round={16} /> : null}
           <Text style={{ color: c.text, fontSize: type.title, fontWeight: "600", textAlign: "center" }}>{t.newThreadAsk}</Text>
+          {there ? <Text style={{ color: c.text3, fontSize: type.small, textAlign: "center" }}>{`${t.runsOn} ${there.name}`}</Text> : null}
           {refused ? <Text accessibilityRole="alert" style={{ color: c.warning, fontSize: type.small, textAlign: "center" }}>{refused}</Text> : null}
         </View>
         )}
@@ -90,7 +98,7 @@ export function NewThreadScreen(props: { project?: string; onBack: () => void; o
           commands={[]}
           others={[]}
           placeholder={t.newThreadPlaceholder}
-          where={{ projects, picked: project?.id, local, onPick: setPicked, onLocal: setLocal }}
+          where={{ projects, picked: project?.id, local, onPick: setPicked, onLocal: setLocal, ...(environments.length > 1 ? { computers: environments, computer, onComputer: (id: string) => (setOn(id), setTuned({})) } : {}) }}
           tuning={agents.length > 0 ? { agents, ...tuned, pickAgent: true } : undefined}
           onTune={tune}
           onPhoto={(data) => ask({ verb: "photo", data }).then((done) => done.photo ?? null, () => null).then((id) => (id === null && setSent(null), id))}

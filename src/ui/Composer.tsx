@@ -1,14 +1,14 @@
 // The reply box, after the desktop's composer: words, the chat's own `/`
 // commands, `@` for another thread, and research and diagram modes behind +.
 // What is typed is kept per thread, so leaving a chat loses nothing.
-import { ArrowUp, AtSign, Camera, GitFork, Image as ImageIcon, Plus, Search, Square, X } from "lucide-react-native";
+import { ArrowUp, AtSign, Camera, GitFork, Image as ImageIcon, Monitor, Plus, Search, Square, X } from "lucide-react-native";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Image, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 
 import { MAX_PHOTOS, pickPhotos, takePhoto, type Photo } from "../photos";
 import { AgentMark, ProjectTile } from "./Marks";
 import { mono, radius, space, TOUCH, type, useTheme } from "../theme";
-import type { PhoneAgent, PhoneProject, PhoneThread } from "../wire";
+import type { PhoneAgent, PhoneEnvironment, PhoneProject, PhoneThread } from "../wire";
 import { tap } from "../touch";
 import { words as t } from "../words";
 
@@ -48,7 +48,7 @@ function Chip(props: { label: string; icon?: ReactNode; onRemove: () => void }) 
 
 /** What the box's model pill shows and offers. [agent] undefined leaves the pick to the computer. */
 /** Where a new thread works: its project, and in worktrees or the checkouts themselves. */
-export type Where = { projects: PhoneProject[]; picked?: string; local: boolean; onPick: (project: string) => void; onLocal: (local: boolean) => void };
+export type Where = { projects: PhoneProject[]; picked?: string; local: boolean; onPick: (project: string) => void; onLocal: (local: boolean) => void; /** The computers it can run on, when there are more than one, and the one picked. */ computers?: PhoneEnvironment[]; computer?: string; onComputer?: (id: string) => void };
 export type Tuning = { agents: PhoneAgent[]; agent?: string; model?: string; effort?: string; boost?: boolean; pickAgent: boolean };
 export type TunePick = { agent?: string | null; model?: string; effort?: string; boost?: boolean };
 
@@ -159,6 +159,10 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
       {note ? <Text style={{ color: c.warning, fontSize: type.small, paddingHorizontal: space.sm }}>{note}</Text> : null}
       {place && where ? (
         <Rise>
+          {where.computers ? <RiseHead words={t.runsOn} /> : null}
+          {/* The computer keeps threads with no project to itself. */}
+          {where.computers && !here?.name ? <RiseRow title={where.computers[0]!.name} note={t.onlyHere} icon={<Monitor size={18} color={c.text2} />} on onPress={() => undefined} /> : null}
+          {here?.name ? where.computers?.map((one) => <RiseRow key={one.id} title={one.ready ? one.name : t.computerOffline(one.name)} icon={<Monitor size={18} color={one.ready ? c.text2 : c.textOff} />} on={one.id === where.computer} onPress={() => one.ready && where.onComputer?.(one.id)} />) : null}
           <RiseHead words={t.newThreadWhere} />
           {where.projects.map((one) => (
             <RiseRow key={one.id} title={one.name || t.noProject} icon={<ProjectTile project={one} size={22} />} on={one.id === where.picked} onPress={() => (where.onPick(one.id), setPlace(false))} />
@@ -260,6 +264,7 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
               <Text numberOfLines={1} style={{ flexShrink: 1, color: c.text2, fontSize: type.small, fontWeight: "600" }}>
                 {here.name || t.noProject}
               </Text>
+              {where.computers && where.computer !== where.computers[0]!.id ? <Monitor accessibilityLabel={where.computers.find((one) => one.id === where.computer)?.name} size={14} color={c.accent} /> : null}
             </Pressable>
           ) : null}
           {pill ? (

@@ -3,7 +3,7 @@
 // never depends on it: a mark, a title and a time, always in the same places,
 // then one line that runs together whatever is known and is never empty.
 // Which facts show is still the computer's Settings > Sidebar > Thread rows.
-import { CircleCheck, CircleDashed, CircleX, GitMerge, GitPullRequest, MessageSquare, Moon, Pin } from "lucide-react-native";
+import { CircleCheck, CircleDashed, CircleX, GitMerge, GitPullRequest, MessageSquare, Monitor, Moon, Pin } from "lucide-react-native";
 import { Fragment } from "react";
 import { Pressable, Text, View } from "react-native";
 
@@ -42,8 +42,8 @@ function stateOf(thread: PhoneThread): string {
   return thread.row?.state ? (t.rowState[thread.row.state.kind] ?? "") : "";
 }
 
-/** [project]: the project to name on it, where the list around it does not. [depth]: how far under the thread it works for. [first] and [last] round the card it is part of. */
-export function ThreadRow(props: { thread: PhoneThread; rows: Rows; now: number; project?: string; depth: number; first: boolean; last: boolean; agentName: (id: string) => string; onOpen: () => void; onHold: () => void }) {
+/** [project]: the project to name on it, where the list around it does not. [computer]: the computer to name on it, likewise. [depth]: how far under the thread it works for. [first] and [last] round the card it is part of. */
+export function ThreadRow(props: { thread: PhoneThread; rows: Rows; now: number; project?: string; computer?: string; depth: number; first: boolean; last: boolean; agentName: (id: string) => string; onOpen: () => void; onHold: () => void }) {
   const { c } = useTheme();
   const { thread, rows } = props;
   const row = thread.row ?? {};
@@ -96,6 +96,14 @@ export function ThreadRow(props: { thread: PhoneThread; rows: Rows; now: number;
             <Text style={{ ...small, color: c.textOff }}>{ago(thread.at, props.now)}</Text>
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 18 }}>
+            {props.computer ? (
+              <View style={{ maxWidth: 110, flexDirection: "row", alignItems: "center", gap: 4, height: 18, paddingHorizontal: 6, borderRadius: radius.pill, backgroundColor: c.raised }}>
+                <Monitor size={11} color={c.text2} />
+                <Text numberOfLines={1} style={{ flexShrink: 1, color: c.text2, fontSize: 11, lineHeight: 15, fontWeight: "600" }}>
+                  {props.computer}
+                </Text>
+              </View>
+            ) : null}
             <Text numberOfLines={1} style={{ flex: 1, color: c.text3, fontSize: type.small, lineHeight: 18 }}>
               {facts.map((one, at) => (
                 <Fragment key={at}>
@@ -104,7 +112,7 @@ export function ThreadRow(props: { thread: PhoneThread; rows: Rows; now: number;
                 </Fragment>
               ))}
             </Text>
-            {row.ticket && shows("ticket") ? (
+            {row.ticket && shows("ticket") && !props.computer ? (
               <Text numberOfLines={1} style={{ ...small, maxWidth: 90 }}>
                 {row.ticket}
               </Text>
@@ -116,7 +124,7 @@ export function ThreadRow(props: { thread: PhoneThread; rows: Rows; now: number;
               </View>
             ) : null}
             {row.diff && shows("diff") && (row.diff.added > 0 || row.diff.removed > 0) ? (
-              <Text style={small}>
+              <Text numberOfLines={1} style={{ ...small, flexShrink: 0 }}>
                 <Text style={{ color: c.success }}>+{count(row.diff.added)}</Text>
                 <Text style={{ color: c.danger }}> −{count(row.diff.removed)}</Text>
               </Text>

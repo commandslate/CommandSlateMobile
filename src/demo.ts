@@ -1,7 +1,7 @@
 // Sample threads, for looking around with no computer paired. It answers
 // the same asks the real link does, from memory, and reaches nothing.
 import type { Link } from "./link";
-import type { Act, Archived, Chat, ChatMessage, News, PhoneAgent, PhoneProject, PhoneThread, SideChat, SpacePrefs, Term } from "./wire";
+import type { Act, Archived, Chat, ChatMessage, News, PhoneAgent, PhoneEnvironment, PhoneProject, PhoneThread, SideChat, SpacePrefs, Term } from "./wire";
 
 const MIN = 60_000;
 const ago = (minutes: number) => new Date(Date.now() - minutes * MIN).toISOString();
@@ -29,15 +29,21 @@ const AGENTS: PhoneAgent[] = [
   { id: "codex", name: "Codex", models: [{ id: "gpt", name: "GPT" }], efforts: ["low", "high"], model: "gpt", boost: "fast" },
 ];
 
+const ENVIRONMENTS: PhoneEnvironment[] = [
+  { id: "local", name: "Studio Mac", ready: true, photos: true },
+  { id: "e2", name: "linux-laptop", ready: true, agents: AGENTS.slice(0, 1) },
+  { id: "e3", name: "Build box", ready: false },
+];
+
 function sample(): { threads: PhoneThread[]; chats: Map<string, Chat> } {
   const threads: PhoneThread[] = [
     { id: "t1", title: "Fix the flaky login test", space: "storefront", waiting: "approval", working: true, at: ago(1), row: { provider: "claude", model: "opus", repo: "storefront-web", branch: "fix/flaky-login", diff: { added: 42, removed: 9 }, ci: "running", state: { kind: "waiting" }, workedMs: 1260000 } },
     { id: "t2", title: "Add dark mode to the invoice page", space: "storefront", waiting: "question", working: true, at: ago(4), row: { provider: "codex", repo: "storefront-web", moreRepos: 1, branch: "feat/invoice-dark", diff: { added: 118, removed: 31 }, state: { kind: "questions", count: 1 } } },
-    { id: "t3", title: "Upgrade the payments SDK", space: "billing-api", working: true, at: ago(2), row: { provider: "claude", repo: "billing-api", branch: "chore/payments-sdk-9", diff: { added: 230, removed: 187 }, ci: "failed", request: { label: "#48", merged: false }, ticket: "PAY-212", state: { kind: "worked" } } },
+    { id: "t3", title: "Upgrade the payments SDK", space: "billing-api", computer: "linux-laptop", working: true, at: ago(2), row: { provider: "claude", repo: "billing-api", branch: "chore/payments-sdk-9", diff: { added: 230, removed: 187 }, ci: "failed", request: { label: "#48", merged: false }, ticket: "PAY-212", state: { kind: "worked" } } },
     { id: "t4", title: "Write release notes for 2.4", space: "", working: false, at: ago(55), row: { provider: "claude", state: { kind: "ready" }, asleep: true } },
-    { id: "t6", title: "Plan the spring sale page", space: "storefront", working: true, at: ago(1), row: { provider: "claude", model: "opus" } },
+    { id: "t6", title: "Plan the spring sale page", space: "storefront", computer: "linux-laptop", working: true, at: ago(1), row: { provider: "claude", model: "opus" } },
     { id: "t7", title: "New thread", space: "billing-api", working: false, at: ago(60 * 24 * 5), row: { provider: "codex", asleep: true } },
-    { id: "t8", title: "Look into slow refunds", space: "billing-api", working: false, at: ago(60 * 30) },
+    { id: "t8", title: "Look into slow refunds", space: "billing-api", computer: "Build box", working: false, at: ago(60 * 30) },
     { id: "t5", title: "Tidy the onboarding copy", space: "storefront", working: false, at: ago(60 * 26), row: { provider: "claude", repo: "storefront-web", branch: "copy/onboarding", ci: "passed", request: { label: "#41", merged: true }, state: { kind: "merged" }, asleep: true } },
   ];
   const chats = new Map<string, Chat>();
@@ -138,6 +144,7 @@ export function demoLink(): Link {
   const publish = (thread?: string) => {
     for (const one of listeners) {
       one.tell({ event: "agents", data: AGENTS });
+      one.tell({ event: "environments", data: ENVIRONMENTS });
       one.tell({ event: "projects", data: PROJECTS });
       one.tell({ event: "threads", data: threads.map((t) => ({ ...t })) });
       const chat = one.thread && (!thread || thread === one.thread) ? chats.get(one.thread) : undefined;
@@ -164,6 +171,7 @@ export function demoLink(): Link {
         on.state("online");
         on.news({ event: "engine", data: { ready: true } });
         on.news({ event: "agents", data: AGENTS });
+        on.news({ event: "environments", data: ENVIRONMENTS });
         on.news({ event: "projects", data: PROJECTS });
         on.news({ event: "threads", data: threads.map((t) => ({ ...t })) });
         // One card to try, the first time the payments thread is opened.
@@ -186,7 +194,7 @@ export function demoLink(): Link {
         // As a computer does: a while for its worktrees, then for its agent.
         await new Promise((done) => setTimeout(done, 1_800));
         const space = PROJECTS.find((one) => one.id === asked.project)?.name ?? "";
-        threads.unshift({ id, title: asked.text.split("\n", 1)[0]!.slice(0, 80), space, working: true, at: new Date().toISOString() });
+        threads.unshift({ id, title: asked.text.split("\n", 1)[0]!.slice(0, 80), space, ...(asked.environment ? { computer: ENVIRONMENTS.find((one) => one.id === asked.environment)?.name } : {}), working: true, at: new Date().toISOString() });
         chats.set(id, { threadId: id, working: false, more: false, messages: [] });
         setTimeout(() => {
           chats.set(id, { threadId: id, working: true, more: false, messages: [say("user", asked.text)] });

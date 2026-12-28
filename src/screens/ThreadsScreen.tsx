@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, SectionList, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { busy, watchWords } from "../going";
 import { span } from "../ui/ChatParts";
 import { AgentMark, ProjectTile } from "../ui/Marks";
 import { TabBar, useTabBarSpace, type Tab } from "../ui/TabBar";
@@ -26,10 +27,14 @@ export function ago(iso: string, now: number): string {
   return minutes < 60 * 24 ? t.hours(Math.floor(minutes / 60)) : t.days(Math.floor(minutes / (60 * 24)));
 }
 
-function stateOf(thread: PhoneThread): string | null {
+/** How long something has run, to the minute: a row is not read by the second. */
+const forHow = (ms: number): string => (ms < 3_600_000 ? t.minutes(Math.max(1, Math.floor(ms / 60_000))) : t.spanHours(Math.floor(ms / 3_600_000), Math.floor((ms % 3_600_000) / 60_000)));
+
+function stateOf(thread: PhoneThread, now: number): string | null {
   if (thread.waiting === "question") return t.asksQuestion;
   if (thread.waiting === "approval") return t.asksApproval;
   if (thread.waiting === "you") return thread.note || t.needsYou;
+  if (thread.watching) return t.rowGoing(watchWords(thread.watching), forHow(now - thread.watching.since));
   return thread.working ? t.working : null;
 }
 
@@ -55,7 +60,7 @@ function Part(props: { part: RowPart; thread: PhoneThread; now: number }): React
     case "provider":
       return row.provider ? <AgentMark id={row.provider} size={14} /> : null;
     case "agentState":
-      return thread.working ? <Mark state="working" /> : row.asleep ? <Moon accessibilityLabel={t.rowAsleep} size={13} color={c.textOff} /> : null;
+      return busy(thread) ? <Mark state="working" /> : row.asleep ? <Moon accessibilityLabel={t.rowAsleep} size={13} color={c.textOff} /> : null;
     case "ci":
       return row.ci ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: row.ci === "failed" ? c.danger : row.ci === "passed" ? c.success : c.warning }} /> : null;
     case "diff":
@@ -66,10 +71,10 @@ function Part(props: { part: RowPart; thread: PhoneThread; now: number }): React
         </Text>
       ) : null;
     case "state": {
-      const words = stateOf(thread) ?? (row.state ? t.rowState[row.state.kind] : "");
-      const waits = thread.waiting || (row.state && WAITS.has(row.state.kind));
+      const words = stateOf(thread, props.now) ?? (row.state ? t.rowState[row.state.kind] : "");
+      const waits = thread.waiting || (!busy(thread) && row.state && WAITS.has(row.state.kind));
       return words ? (
-        <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: type.small, fontWeight: waits ? "600" : "400", color: waits ? c.warning : row.state?.kind === "ready" ? c.success : c.text2 }}>
+        <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: type.small, fontWeight: waits ? "600" : "400", color: waits ? c.warning : busy(thread) ? c.accent : row.state?.kind === "ready" ? c.success : c.text2 }}>
           {words}
         </Text>
       ) : null;
@@ -189,7 +194,11 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
   const { threads, projects, rows, offline, engine, demo } = useSession();
   const [held, setHeld] = useState<string | null>(null);
   const heldThread = held ? threads?.find((one) => one.id === held) : undefined;
-  const [now] = useState(Date.now);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
   const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
   /** The project the rail shows alone; null for every thread. */
   const [picked, setPicked] = useState<string | null>(null);

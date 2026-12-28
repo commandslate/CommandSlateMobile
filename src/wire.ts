@@ -29,7 +29,14 @@ export type PhoneThread = {
   row?: RowFacts;
   /** The name of the other computer it runs on; absent on the operator's own. */
   computer?: string;
+  /** What its agent left running after its turn; the thread counts as working for it. */
+  watching?: Watching;
 };
+
+/** Work that runs on between turns: how much of it, how much of that is agents, the first one's name, and since when. */
+export type Watching = { count: number; agents?: number; label: string; since: number };
+/** A command or monitor an agent runs in the background. */
+export type BackgroundWork = { id: string; kind: "command" | "monitor"; label: string; status: string; startedAt: number; endedAt?: number };
 
 export type RowFacts = {
   provider?: string;
@@ -145,6 +152,9 @@ export type ChatUpdate = {
   goal?: ChatGoal | null;
   subAgents?: SubAgent[] | null;
   workflowRuns?: WorkflowRun[] | null;
+  live?: boolean | null;
+  watching?: Watching | null;
+  backgroundWork?: BackgroundWork[] | null;
 };
 
 /** A project a thread can be started in. Its id is the computer's own; an empty name is the home of threads with no project. */
@@ -173,6 +183,11 @@ export type Chat = {
   goal?: ChatGoal;
   subAgents?: SubAgent[];
   workflowRuns?: WorkflowRun[];
+  /** Whether its agent's session is up; a computer may not say. */
+  live?: boolean;
+  /** Sent between turns alone, while something its agent started still runs. */
+  watching?: Watching;
+  backgroundWork?: BackgroundWork[];
   sync?: { epoch: number; version: number; cursor?: string };
 };
 

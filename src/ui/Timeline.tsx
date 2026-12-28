@@ -6,8 +6,9 @@ import { Bot, ChevronRight, FileText, Globe, Image as ImageIcon, Layers, Sparkle
 import { createContext, createElement, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ActivityIndicator, Image, Platform, Pressable, ScrollView, Text, View } from "react-native";
 
+import { doingNow } from "../going";
 import { mono, radius, space, TOUCH, type, useTheme } from "../theme";
-import { bareName, clusterCounts, liveActivity, stepKind, timelineOf, took, type Item } from "../timeline";
+import { bareName, clusterCounts, stepKind, timelineOf, took, type Item } from "../timeline";
 import { tap } from "../touch";
 import type { ChatMessage, Shown, SubAgent, WorkflowRun } from "../wire";
 import { words as t } from "../words";
@@ -93,7 +94,7 @@ function Fold(props: { item: Extract<Item, { type: "fold" }>; doing?: string; ch
 }
 
 /** An agent's whole story in a sheet: what it was asked, its plan, its own chat, and what it answered. */
-function AgentSheet(props: { agent?: SubAgent; step: ChatMessage; onClose: () => void }) {
+function AgentSheet(props: { agent?: SubAgent; step?: ChatMessage; onClose: () => void }) {
   const { c } = useTheme();
   const { agent, step } = props;
   const around = useContext(AroundContext);
@@ -101,7 +102,7 @@ function AgentSheet(props: { agent?: SubAgent; step: ChatMessage; onClose: () =>
   const facts = agent ? [t.agentStatus[agent.status] ?? agent.status, agent.startedAt !== undefined && agent.endedAt !== undefined ? span(agent.endedAt - agent.startedAt) : null, agent.toolCalls > 0 ? t.toolCalls(agent.toolCalls) : null, agent.tokens ? t.tokens(count(agent.tokens)) : null].filter(Boolean).join(" · ") : "";
   const head = { color: c.text3, fontSize: type.tiny, fontWeight: "700", letterSpacing: 0.4, textTransform: "uppercase" } as const;
   return (
-    <Sheet tall flush onClose={props.onClose} title={agent?.description || step.detail || agent?.name || t.subAgent} subtitle={[agent?.name, agent?.model, facts].filter(Boolean).join(" · ") || undefined} lead={<Mark state={running ? "working" : "idle"} />}>
+    <Sheet tall flush onClose={props.onClose} title={agent?.description || step?.detail || agent?.name || t.subAgent} subtitle={[agent?.name, agent?.model, facts].filter(Boolean).join(" · ") || undefined} lead={<Mark state={running ? "working" : "idle"} />}>
         <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.xl }}>
           {agent?.prompt ? (
             <View style={{ gap: space.md }}>
@@ -114,7 +115,7 @@ function AgentSheet(props: { agent?: SubAgent; step: ChatMessage; onClose: () =>
           {agent?.todos?.length ? <Plan todos={agent.todos} /> : null}
           <View style={{ gap: space.lg }}>
             <Text style={head}>{t.agentItsWork}</Text>
-            {agent?.feed?.length ? <Timeline nested messages={agent.feed} working={running} subAgents={around.subAgents} workflowRuns={around.workflowRuns} fetchShown={around.fetchShown} /> : <Text style={{ color: c.text3, fontSize: type.small }}>{running && agent?.lastActivity ? agent.lastActivity : t.agentNoWork}</Text>}
+            {agent?.feed?.length ? <Timeline messages={agent.feed} working={running} subAgents={around.subAgents} workflowRuns={around.workflowRuns} fetchShown={around.fetchShown} /> : <Text style={{ color: c.text3, fontSize: type.small }}>{running && agent?.lastActivity ? agent.lastActivity : t.agentNoWork}</Text>}
           </View>
           {agent?.answer ? (
             <View style={{ gap: space.md }}>
@@ -124,6 +125,15 @@ function AgentSheet(props: { agent?: SubAgent; step: ChatMessage; onClose: () =>
           ) : null}
         </ScrollView>
     </Sheet>
+  );
+}
+
+/** [AgentSheet] for an agent opened from outside the chat's rows. */
+export function AgentWork(props: { agent: SubAgent; subAgents?: SubAgent[]; workflowRuns?: WorkflowRun[]; fetchShown: Around["fetchShown"]; onClose: () => void }) {
+  return (
+    <AroundContext.Provider value={{ subAgents: props.subAgents ?? [], workflowRuns: props.workflowRuns ?? [], fetchShown: props.fetchShown }}>
+      <AgentSheet agent={props.agent} onClose={props.onClose} />
+    </AroundContext.Provider>
   );
 }
 
@@ -390,31 +400,16 @@ function Row(props: { item: Item; doing?: string }): ReactNode {
 }
 
 /** A chat's messages, drawn. */
-export function Timeline(props: { nested?: boolean; messages: ChatMessage[]; working: boolean; subAgents?: SubAgent[]; workflowRuns?: WorkflowRun[]; fetchShown: (message: string) => Promise<Shown | null> }) {
-  const { c } = useTheme();
+export function Timeline(props: { messages: ChatMessage[]; working: boolean; subAgents?: SubAgent[]; workflowRuns?: WorkflowRun[]; fetchShown: (message: string) => Promise<Shown | null> }) {
   const items = useMemo(() => timelineOf(props.messages, props.working), [props.messages, props.working]);
   const around = useMemo(() => ({ subAgents: props.subAgents ?? [], workflowRuns: props.workflowRuns ?? [], fetchShown: props.fetchShown }), [props.subAgents, props.workflowRuns, props.fetchShown]);
-  const activity = liveActivity(props.messages, props.working);
-  const doing = !activity ? undefined : activity.kind === "thinking" ? t.foldThinking : (() => {
-    const { step } = activity;
-    const verb = stepKind(step) === "shell" ? t.runningStep : step.text;
-    return step.detail ? t.foldDoingWith(verb, step.detail) : t.foldDoing(verb);
-  })();
-  // Agents that still work with no line in sight: started further back than the page reaches.
-  const lines = new Set(props.messages.map((one) => one.id));
-  const away = props.nested ? 0 : around.subAgents.filter((one) => one.status === "running" && (!one.messageId || !lines.has(one.messageId))).length;
+  const doing = doingNow(props.messages, props.working);
   return (
     <AroundContext.Provider value={around}>
       <View style={{ gap: space.lg + 2 }}>
         {items.map((item) => (
           <Row key={item.id} item={item} doing={item.type === "fold" && item.live ? doing : undefined} />
         ))}
-        {away > 0 ? (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-            <Mark state="working" />
-            <Text style={{ color: c.text3, fontSize: type.small }}>{t.agentsStillWorking(away)}</Text>
-          </View>
-        ) : null}
       </View>
     </AroundContext.Provider>
   );

@@ -1,13 +1,11 @@
 // What the desktop's chat draws beside the words: an agent's plan, the
 // agents it started, its goal, a usage limit, and how a turn went.
 import { Check, Circle, CircleDot, Target } from "lucide-react-native";
-import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 
 import { radius, space, type, useTheme } from "../theme";
 import type { ChatGoal, ChatTodo, UsageLimit } from "../wire";
 import { words as t } from "../words";
-import { Mark } from "./parts";
 
 /** 1m 5s, 2h 3m. */
 export function span(ms: number): string {
@@ -70,24 +68,6 @@ export function LimitCard(props: { limit: UsageLimit }) {
     <View style={{ borderRadius: radius.xl, borderWidth: 1, borderColor: reached ? c.danger : c.warning, backgroundColor: c.surface, padding: space.lg + 2, gap: space.xs }}>
       <Text style={{ color: reached ? c.danger : c.warning, fontSize: type.small + 1, fontWeight: "600" }}>{reached ? t.limitReached : t.limitNear}</Text>
       {limit.resetLabel ? <Text style={{ color: c.text3, fontSize: type.small }}>{t.limitResets(limit.resetLabel)}</Text> : null}
-    </View>
-  );
-}
-
-/** How the turn under way is going: how long, and how much it has written. */
-export function Working(props: { since?: number; tokens?: number; waking: boolean }) {
-  const { c } = useTheme();
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  const facts = [props.since !== undefined && now > props.since ? span(now - props.since) : null, props.tokens ? t.tokens(count(props.tokens)) : null].filter(Boolean).join(" · ");
-  return (
-    <View accessibilityRole="progressbar" style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-      <Mark state="working" />
-      <Text style={{ color: c.text2, fontSize: type.small, fontWeight: "600" }}>{props.waking ? t.waking : t.working}</Text>
-      {facts ? <Text style={{ color: c.textOff, fontSize: type.tiny, fontVariant: ["tabular-nums"] }}>{facts}</Text> : null}
     </View>
   );
 }

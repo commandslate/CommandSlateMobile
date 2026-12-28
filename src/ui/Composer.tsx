@@ -9,6 +9,7 @@ import { MAX_PHOTOS, pickPhotos, takePhoto, type Photo } from "../photos";
 import { GrowingInput } from "./GrowingInput";
 import { AgentMark, ProjectTile } from "./Marks";
 import { ModelSheet, type Tuning, type TunePick } from "./ModelSheet";
+import { busy as isBusy } from "../going";
 import { useSession } from "../session";
 import { StashSheet } from "./StashSheet";
 import { mono, radius, space, TOUCH, type, useTheme } from "../theme";
@@ -217,7 +218,7 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
         ) : found.length > 0 ? (
           <Rise>
             {found.map((one) => (
-              <RiseRow key={one.id} title={one.title || t.untitled} note={one.waiting ? t.needsYou : one.working ? t.working : undefined} onPress={() => refer(one.id)} />
+              <RiseRow key={one.id} title={one.title || t.untitled} note={one.waiting ? t.needsYou : isBusy(one) ? t.working : undefined} onPress={() => refer(one.id)} />
             ))}
           </Rise>
         ) : (

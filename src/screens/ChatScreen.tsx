@@ -1,5 +1,5 @@
 import { Archive, ArrowDown, CircleUser, ChevronLeft, ChevronRight, Ellipsis, Folder, GitBranch, GitPullRequest, MessagesSquare, Monitor, Pin, PinOff, Sparkles, AlarmClock, AlarmClockOff, Check, FolderTree, Inbox, X, SquareTerminal, Workflow, FileDiff, Pencil } from "lucide-react-native";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { ActivityIndicator, Animated, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -8,7 +8,9 @@ import { useSession } from "../session";
 import { tap } from "../touch";
 import { radius, space, TOUCH, type, useTheme } from "../theme";
 import { ApprovalCard, QuestionCard } from "../ui/Asks";
-import { GoalBar, LimitCard, Working, count, span } from "../ui/ChatParts";
+import { GoalBar, LimitCard, count, span } from "../ui/ChatParts";
+import { goingOn, settled } from "../going";
+import { LiveStrip } from "../ui/LiveStrip";
 import { RunBar } from "../ui/RunBar";
 import { AccountSheet } from "../ui/AccountSheet";
 import { ChecksSheet } from "../ui/ChecksSheet";
@@ -142,7 +144,8 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
   const live = session.chat?.threadId === thread ? session.chat : null;
   if (live) remember(seenChats, thread, live);
   // A thread opened before shows what it last held until the computer answers.
-  const chat = live ?? seenChats.get(thread) ?? null;
+  const held = live ?? seenChats.get(thread) ?? null;
+  const chat = useMemo(() => held && settled(held), [held]);
   const about = session.threads?.find((one) => one.id === thread);
   const away = session.offline || !session.engine;
   // Another computer has agents of its own.
@@ -248,7 +251,7 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
             </View>
           ) : null}
         </View>
-        {chat ? <Mark state={approval || chat.question ? "waiting" : chat.working ? "working" : "idle"} /> : null}
+        {chat ? <Mark state={approval || chat.question || about?.waiting ? "waiting" : chat.working || chat.watching || goingOn(chat).length > 0 ? "working" : "idle"} /> : null}
         {about && !session.gone ? (
           <Pressable accessibilityRole="button" accessibilityLabel={t.more} hitSlop={6} disabled={away} onPress={() => setMenu(true)} style={({ pressed }) => ({ width: TOUCH, height: TOUCH, marginRight: -space.lg, alignItems: "center", justifyContent: "center", opacity: away ? 0.4 : pressed ? 0.6 : 1 })}>
             <Ellipsis size={22} color={c.text2} />
@@ -329,9 +332,6 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
                   </View>
                 </View>
               ))}
-              {chat && (chat.working || chat.waking) && !approval && !chat.question ? (
-                <Working since={asked?.at} tokens={chat.turnOutputTokens} waking={!!chat.waking && !chat.working} />
-              ) : null}
               {chat?.repoRequest ? <Text style={note}>{t.repoRequest(chat.repoRequest.repo)}</Text> : null}
               {chat?.question ? <QuestionCard key={chat.question.requestId} asked={chat.question} away={away} onAnswer={(answer) => ask({ verb: "answer", thread, requestId: chat.question!.requestId, ...answer })} /> : null}
               {approval ? <ApprovalCard key={approval.requestId} approval={approval} more={approvals.length - 1} away={away} onAnswer={(allow) => ask({ verb: "approve", thread, requestId: approval.requestId, allow })} /> : null}
@@ -343,13 +343,14 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
             </View>
           }
         </ScrollView>
-        </Animated.View>
         {behind ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={t.jumpToLatest} onPress={() => (list.current?.scrollToEnd({ animated: true }), (atEnd.current = true), setBehind(false))} style={({ pressed }) => ({ position: "absolute", alignSelf: "center", bottom: 150, flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.lg, height: 34, borderRadius: 17, backgroundColor: c.overlay, borderWidth: 1, borderColor: c.borderStrong, opacity: pressed ? 0.7 : 1 })}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t.jumpToLatest} onPress={() => (list.current?.scrollToEnd({ animated: true }), (atEnd.current = true), setBehind(false))} style={({ pressed }) => ({ position: "absolute", alignSelf: "center", bottom: space.lg, flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.lg, height: 34, borderRadius: 17, backgroundColor: c.overlay, borderWidth: 1, borderColor: c.borderStrong, opacity: pressed ? 0.7 : 1 })}>
             <ArrowDown size={15} color={c.text} />
             <Text style={{ color: c.text, fontSize: type.small, fontWeight: "600" }}>{t.jumpToLatest}</Text>
           </Pressable>
         ) : null}
+        </Animated.View>
+        {chat && !session.gone ? <LiveStrip chat={chat} asks={!!approval || !!chat.question} since={asked?.at} fetchShown={fetchShown} /> : null}
         <RunBar thread={props.thread} working={chat?.working ?? false} steps={chat?.messages.length ?? 0} />
         {chat?.goal && chat.goal.status !== "complete" ? <GoalBar goal={chat.goal} /> : null}
         {chat && !session.gone ? <Composer tuning={tuning ? { agents: agents.some((one) => one.id === tuning.agent) ? agents : [], agent: tuning.agent, model: tuning.model, effort: tuning.effort, boost: tuning.boost, pickAgent: false, access } : undefined} onTune={(pick) => pick.access ? void session.ask({ verb: "prefSet", pref: "access", value: pick.access, thread }).then((done) => setAccess(done.prefs?.space?.access), () => setRefused(t.notSentUnknown)) : void session.ask({ verb: "tune", thread, ...(pick.agent ? { agent: pick.agent } : {}), ...(pick.model ? { model: pick.model } : {}), ...(pick.effort ? { effort: pick.effort } : {}), ...(pick.boost === undefined ? {} : { boost: pick.boost }) }).then((done) => done.tuning && setTuning(done.tuning), (error) => setRefused(error instanceof NotDone && error.message ? t.notSent(error.message) : t.notSentUnknown))} thread={thread} working={chat.working} away={away} commands={chat.slashCommands ?? []} others={others} onPhoto={(data) => session.ask({ verb: "photo", data }).then((done) => done.photo ?? null, () => null)} onSend={(reply) => {

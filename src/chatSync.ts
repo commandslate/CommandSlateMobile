@@ -4,7 +4,7 @@
 import type { Chat, ChatMessage, ChatUpdate, SubAgent, TurnEnd, WorkflowRun } from "./wire";
 
 /** The keys an update carries only when they moved, null when they went. */
-const META = ["working", "waking", "approvals", "question", "queued", "repoRequest", "slashCommands", "turns", "turnOutputTokens", "usageLimit", "goal", "subAgents", "workflowRuns"] as const;
+const META = ["working", "waking", "approvals", "question", "queued", "repoRequest", "slashCommands", "turns", "turnOutputTokens", "usageLimit", "goal", "subAgents", "workflowRuns", "live", "watching", "backgroundWork"] as const;
 
 function chatOf(u: ChatUpdate): Chat {
   const chat: Chat = { threadId: u.threadId, working: u.working ?? false, more: u.more ?? false, messages: u.messages ?? [] };

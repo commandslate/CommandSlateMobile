@@ -6,10 +6,15 @@ import * as SecureStore from "expo-secure-store";
 import { PermissionsAndroid, Platform } from "react-native";
 
 import { watch } from "../modules/pinned-http";
+import { busy } from "./going";
 import type { PhoneThread } from "./wire";
 import { words as t } from "./words";
 
 const KEY = "cs.alerts";
+/** How soon after one a second "finished" of the same thread is not worth another notice. */
+const AGAIN_MS = 2 * 60_000;
+/** When each thread's "finished", still standing on this phone, was raised. */
+const finished = new Map<string, number>();
 
 /** Whether this phone can raise alerts at all. */
 export const canAlert = Platform.OS === "android" && watch !== null;
@@ -46,6 +51,7 @@ export function listenOffScreen(on: boolean): void {
 }
 
 export function clearAlerts(): void {
+  finished.clear();
   if (canAlert) watch!.clear();
 }
 
@@ -59,12 +65,20 @@ export function newsOf(before: PhoneThread[], now: PhoneThread[]): { key: string
       const body = one.waiting === "question" ? t.asksQuestion : one.waiting === "approval" ? t.asksApproval : one.note || t.needsYou;
       return [{ key: one.id, title, body }];
     }
-    if (old?.working && !one.working && !one.waiting) return [{ key: one.id, title, body: t.alertFinished }];
+    // Not while an agent the turn left behind still works: the thread is no more done than it was.
+    if (old && busy(old) && !busy(one) && !one.waiting) return [{ key: one.id, title, body: t.alertFinished }];
     return [];
   });
 }
 
 export function raise(alerts: { key: string; title: string; body: string }[]): void {
   if (!canAlert) return;
-  for (const one of alerts) watch!.alert(one.key, one.title, one.body);
+  for (const one of alerts) {
+    // What a background agent brings back starts one more short turn, and its end is the same news.
+    const last = finished.get(one.key);
+    if (one.body !== t.alertFinished) finished.delete(one.key);
+    else if (last !== undefined && Date.now() - last < AGAIN_MS) continue;
+    else finished.set(one.key, Date.now());
+    watch!.alert(one.key, one.title, one.body);
+  }
 }

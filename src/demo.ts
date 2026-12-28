@@ -46,6 +46,7 @@ function sample(): { threads: PhoneThread[]; chats: Map<string, Chat> } {
     { id: "t1", title: "Fix the flaky login test", space: "storefront", waiting: "approval", working: true, at: ago(1), row: { provider: "claude", model: "opus", repo: "storefront-web", branch: "fix/flaky-login", diff: { added: 42, removed: 9 }, ci: "running", state: { kind: "waiting" }, workedMs: 1260000 } },
     { id: "t2", title: "Add dark mode to the invoice page", space: "storefront", waiting: "question", working: true, at: ago(4), row: { provider: "codex", repo: "storefront-web", moreRepos: 1, branch: "feat/invoice-dark", diff: { added: 118, removed: 31 }, state: { kind: "questions", count: 1 } } },
     { id: "t3", title: "Upgrade the payments SDK", space: "billing-api", computer: "Studio Mac", working: true, at: ago(2), row: { provider: "claude", repo: "billing-api", branch: "chore/payments-sdk-9", diff: { added: 230, removed: 187 }, ci: "failed", request: { label: "#48", merged: false }, ticket: "PAY-212", state: { kind: "worked" } } },
+    { id: "t6", title: "Audit every page for contrast", space: "design-system", working: true, watching: { count: 3, agents: 2, label: "Check the forms", since: Date.now() - 12 * MIN }, at: ago(9), row: { provider: "claude", repo: "design-system", branch: "a11y/contrast", state: { kind: "worked" } } },
     { id: "t4", title: "Write release notes for 2.4", space: "", working: false, at: ago(55), row: { provider: "claude", state: { kind: "ready" }, asleep: true } },
     { id: "t5", title: "Tidy the onboarding copy", space: "storefront", working: false, at: ago(60 * 26), row: { provider: "claude", repo: "storefront-web", branch: "copy/onboarding", ci: "passed", request: { label: "#41", merged: true }, state: { kind: "merged" }, asleep: true } },
   ];
@@ -96,7 +97,7 @@ function sample(): { threads: PhoneThread[]; chats: Map<string, Chat> } {
     working: true,
     more: false,
     messages: [
-      say("user", "Move us to version 9 of the payments SDK."),
+      say("user", "Move us to version 9 of the payments SDK.", { at: Date.now() - 4 * MIN }),
       say("assistant", "Version 9 renames three calls and drops one. I'm working through each place they are used."),
       say("tool", "Read a file", { tool: "Read", detail: "src/pay/charge.ts", resolvedAt: Date.now() }),
       say("tool", "Read a file", { tool: "Read", detail: "src/pay/refund.ts", resolvedAt: Date.now() }),
@@ -125,6 +126,26 @@ function sample(): { threads: PhoneThread[]; chats: Map<string, Chat> } {
         { label: "verify:admin", phase: "Verify", state: "failed", error: "2 tests failed in refunds.spec.ts", tokens: 16000 },
       ] },
     ],
+  });
+  // Between turns: its agent has answered and waits for what it left running.
+  chats.set("t6", {
+    threadId: "t6",
+    working: false,
+    live: true,
+    more: false,
+    messages: [
+      say("user", "Check every page for text that is too faint to read, and fix what you find.", { at: Date.now() - 13 * MIN }),
+      say("tool", "Started a sub-agent", { id: "spawn3", tool: "Task", detail: "Check the forms", at: Date.now() - 12 * MIN }),
+      say("tool", "Started a sub-agent", { id: "spawn4", tool: "Task", detail: "Check the charts", at: Date.now() - 12 * MIN }),
+      say("assistant", "Two agents are going through the forms and the charts, and the page crawl runs beside them. I'll put their findings together when they are done.", { at: Date.now() - 11 * MIN }),
+    ],
+    turns: [{ endedAt: Date.now() - 11 * MIN, outputTokens: 2100 }],
+    watching: { count: 3, agents: 2, label: "Check the forms", since: Date.now() - 12 * MIN },
+    subAgents: [
+      { id: "f1", messageId: "spawn3", description: "Check the forms", name: "Explore", status: "running", startedAt: Date.now() - 12 * MIN, toolCalls: 31, tokens: 58200, prompt: "Find every form label or hint below a contrast of 4.5 to 1.", lastActivity: "Reading src/forms/hint.tsx", feed: [say("tool", "Searched the code", { tool: "Grep", detail: "color: var(--hint)", resolvedAt: Date.now(), result: "18 matches in 11 files" }), say("tool", "Read a file", { tool: "Read", detail: "src/forms/label.tsx", resolvedAt: Date.now() }), say("assistant", "The hints are at 3.1 to 1 on the raised surface. I'm going through the rest."), say("tool", "Read a file", { tool: "Read", detail: "src/forms/hint.tsx" })] },
+      { id: "f2", messageId: "spawn4", description: "Check the charts", name: "Explore", status: "running", startedAt: Date.now() - 10 * MIN, toolCalls: 12, tokens: 20900, prompt: "Find every axis label and legend that is too faint.", lastActivity: "Searching for axisLabel", feed: [say("tool", "Searched the code", { tool: "Grep", detail: "axisLabel" })] },
+    ],
+    backgroundWork: [{ id: "b1", kind: "command", label: "npm run crawl", status: "running", startedAt: Date.now() - 11 * MIN }],
   });
   chats.set("t4", {
     threadId: "t4",
@@ -159,8 +180,8 @@ export function demoLink(): Link {
     setTimeout(() => {
       const chat = chats.get(id);
       if (!chat) return;
-      chats.set(id, { ...chat, working: false, messages: [...chat.messages, say("assistant", words)] });
-      Object.assign(row(id), { working: false, at: new Date().toISOString() });
+      chats.set(id, { ...chat, working: false, messages: [...chat.messages, say("assistant", words, { at: Date.now() })] });
+      Object.assign(row(id), { working: chat.watching !== undefined, at: new Date().toISOString() });
       publish(id);
     }, 1_600);
   };
@@ -197,7 +218,7 @@ export function demoLink(): Link {
         const space = PROJECTS.find((one) => one.id === asked.project)?.name ?? "";
         const on = ENVIRONMENTS.find((one) => one.id === asked.environment);
         threads.unshift({ id, title: asked.text.split("\n", 1)[0]!.slice(0, 80), space, ...(on ? { computer: on.name } : {}), working: true, at: new Date().toISOString() });
-        chats.set(id, { threadId: id, working: true, more: false, messages: [say("user", asked.text)] });
+        chats.set(id, { threadId: id, working: true, more: false, messages: [say("user", asked.text, { at: Date.now() })] });
         settle(id, "These are sample threads, so nothing ran. On a paired computer an agent would start on this now.");
         publish();
         return { thread: id };
@@ -318,7 +339,7 @@ export function demoLink(): Link {
       if (asked.verb === "tune") return { tuning: (tuned = { ...tuned, ...(asked.model ? { model: asked.model } : {}), ...(asked.effort ? { effort: asked.effort } : {}), ...(asked.boost === undefined ? {} : { boost: asked.boost }) }) };
       const at = new Date().toISOString();
       if (asked.verb === "reply") {
-        chats.set(asked.thread, { ...chat, working: true, messages: [...chat.messages, say("user", asked.text)] });
+        chats.set(asked.thread, { ...chat, working: true, messages: [...chat.messages, say("user", asked.text, { at: Date.now() })] });
         Object.assign(row(asked.thread), { working: true, at });
         settle(asked.thread, "These are sample threads, so nothing ran. On a paired computer your agent would pick this up from here.");
       } else if (asked.verb === "stopTurn") {

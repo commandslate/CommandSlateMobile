@@ -190,17 +190,14 @@ export function TeamSheet(props: { onClose: () => void; space?: string | null; p
           {account && open ? <AccountSheet mate={open} agent={mate?.agent} onClose={() => setAccount(false)} /> : null}
           {page === "home" && mate ? <MateHome mate={mate} chat={chat} onChat={() => setPage("chat")} onThread={props.onThread} /> : null}
           <View style={{ flex: 1, display: page === "home" ? "none" : "flex" }}>
-          <ScrollView ref={list} scrollEventThrottle={64} onScroll={({ nativeEvent: e }) => (atEnd.current = e.contentOffset.y + e.layoutMeasurement.height >= e.contentSize.height - 80)} onContentSizeChange={() => atEnd.current && list.current?.scrollToEnd({ animated: false })} contentContainerStyle={{ padding: space.xl, gap: space.lg, flexGrow: 1 }}>
+          <ScrollView ref={list} keyboardShouldPersistTaps="handled" scrollEventThrottle={64} onScroll={({ nativeEvent: e }) => (atEnd.current = e.contentOffset.y + e.layoutMeasurement.height >= e.contentSize.height - 80)} onContentSizeChange={() => atEnd.current && list.current?.scrollToEnd({ animated: false })} onLayout={() => atEnd.current && list.current?.scrollToEnd({ animated: false })} contentContainerStyle={{ padding: space.xl, gap: space.lg, flexGrow: 1 }}>
             {!chat ? <ActivityIndicator color={c.text3} style={{ marginTop: space.xxl }} /> : chat.messages.length === 0 && mate ? <Intro mate={mate} /> : null}
             {chat && chat.messages.length > 0 ? <Timeline nested messages={chat.messages} working={working} workflowRuns={chat.workflowRuns} fetchShown={fetchShown} /> : working ? <ActivityIndicator size="small" color={c.text3} style={{ alignSelf: "flex-start" }} /> : null}
+            {/* What it waits on goes with the words, as in a thread: beside the box, a tall one pushed Send off a small screen. */}
+            {chat?.approvals?.[0] ? <ApprovalCard key={chat.approvals[0].requestId} approval={chat.approvals[0]} more={chat.approvals.length - 1} away={false} onAnswer={(allow) => put({ verb: "mateApprove", mate: open, requestId: chat.approvals![0]!.requestId, allow })} /> : null}
+            {chat?.proposal ? <ProposalCard key={chat.proposal.id} proposal={chat.proposal} onStart={(edits) => put({ verb: "mateProposal", mate: open, proposal: chat.proposal!.id, start: true, ...(edits ?? {}) }).then((ok) => void (ok && setSaid(t.proposalStarted)))} onDismiss={() => put({ verb: "mateProposal", mate: open, proposal: chat.proposal!.id, start: false }).then(() => undefined)} /> : null}
           </ScrollView>
           {chat?.drafting !== undefined && !chat.proposal ? <Text style={{ color: c.text3, fontSize: type.small, paddingHorizontal: space.xl, paddingBottom: space.sm }}>{t.proposalDrafting(chat.drafting)}</Text> : null}
-          {chat?.approvals?.[0] || chat?.proposal ? (
-            <View style={{ paddingHorizontal: space.lg, paddingBottom: space.sm, gap: space.md }}>
-              {chat.approvals?.[0] ? <ApprovalCard key={chat.approvals[0].requestId} approval={chat.approvals[0]} more={chat.approvals.length - 1} away={false} onAnswer={(allow) => put({ verb: "mateApprove", mate: open, requestId: chat.approvals![0]!.requestId, allow })} /> : null}
-              {chat.proposal ? <ProposalCard key={chat.proposal.id} proposal={chat.proposal} onStart={(edits) => put({ verb: "mateProposal", mate: open, proposal: chat.proposal!.id, start: true, ...(edits ?? {}) }).then((ok) => void (ok && setSaid(t.proposalStarted)))} onDismiss={() => put({ verb: "mateProposal", mate: open, proposal: chat.proposal!.id, start: false }).then(() => undefined)} /> : null}
-            </View>
-          ) : null}
           {said ? <Text accessibilityRole="alert" style={{ color: c.danger, fontSize: type.tiny, paddingHorizontal: space.xl, paddingBottom: space.sm }}>{said}</Text> : null}
           <Composer
             bare

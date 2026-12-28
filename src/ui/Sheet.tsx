@@ -36,18 +36,21 @@ export function Sheet(props: {
   const closing = useRef(false);
   // A window of its own is not resized for the keyboard, so the sheet makes the room: it sits on the keyboard and is no taller than what is left.
   const [keys, setKeys] = useState(0);
+  // Its window runs under the system's bar too, which takes every touch there. The keyboard, once up, covers that bar.
+  const foot = keys > 0 ? 0 : bottom;
   const whole = useRef<ComponentRef<typeof View>>(null);
   useEffect(() => {
     const ios = Platform.OS === "ios";
-    // How much of the sheet's own window the keyboard covers: its height alone leaves out the bar under it on some phones.
+    // How much of the sheet's own window the keyboard covers. Android's height leaves out the bar under the keyboard, so that is added back.
+    const under = ios ? 0 : bottom;
     const up = Keyboard.addListener(ios ? "keyboardWillShow" : "keyboardDidShow", (e) => {
       const root = whole.current;
-      if (!root) return setKeys(e.endCoordinates.height);
-      root.measureInWindow((_x: number, y: number, _w: number, h: number) => setKeys(h > 0 ? Math.max(e.endCoordinates.height, Math.round(y + h - e.endCoordinates.screenY)) : e.endCoordinates.height));
+      if (!root) return setKeys(e.endCoordinates.height + under);
+      root.measureInWindow((_x: number, y: number, _w: number, h: number) => setKeys(Math.max(e.endCoordinates.height + under, h > 0 ? Math.round(y + h - e.endCoordinates.screenY) : 0)));
     });
     const down = Keyboard.addListener(ios ? "keyboardWillHide" : "keyboardDidHide", () => setKeys(0));
     return () => (up.remove(), down.remove());
-  }, []);
+  }, [bottom]);
   const { onClose, held } = props;
 
   useEffect(() => {
@@ -128,7 +131,7 @@ export function Sheet(props: {
               </View>
             ) : null}
           </View>
-          <View style={{ flexShrink: 1, ...(props.tall ? { flex: 1 } : {}), ...(props.flush ? {} : { paddingHorizontal: space.xl, paddingTop: space.md }), paddingBottom: props.tall && props.flush ? 0 : Math.max(bottom, space.xl) }}>{props.children}</View>
+          <View style={{ flexShrink: 1, ...(props.tall ? { flex: 1 } : {}), ...(props.flush ? {} : { paddingHorizontal: space.xl, paddingTop: space.md }), paddingBottom: props.tall && props.flush ? foot : Math.max(foot, space.xl) }}>{props.children}</View>
         </Animated.View>
       </View>
     </Modal>

@@ -25,6 +25,8 @@ const SILENT_MS = 45_000;
 const FIRST_WAIT_MS = 1_000;
 const LONGEST_WAIT_MS = 15_000;
 const ASK_MS = 40_000;
+/** A start answers only once every repo has its worktree, which a large project takes a while over. */
+const START_MS = 180_000;
 /** The cookie the computer keeps a phone's key in. */
 const COOKIE = "__Host-cs-phone";
 
@@ -156,9 +158,9 @@ const open = (computer: Computer, path: string, body: unknown, signal: AbortSign
   computer.pin ? pinned({ ...computer, pin: computer.pin }, path, JSON.stringify(body), signal) : overTailscale(computer.address, path, JSON.stringify(body), signal);
 
 /** Asks once; the answer's JSON, and the key it handed over when it paired this phone. */
-export async function post<T>(computer: Computer, path: string, body: unknown): Promise<T & { key?: string }> {
+export async function post<T>(computer: Computer, path: string, body: unknown, ms = ASK_MS): Promise<T & { key?: string }> {
   const timeout = new AbortController();
-  const timer = setTimeout(() => timeout.abort(), ASK_MS);
+  const timer = setTimeout(() => timeout.abort(), ms);
   try {
     // Why a computer was not reached is the one thing the screen cannot say; the log can.
     const answer = await open(computer, path, body, timeout.signal).catch((error: unknown) => (console.warn("[link] not reached:", path, String(error)), null));
@@ -187,7 +189,7 @@ export async function post<T>(computer: Computer, path: string, body: unknown): 
   }
 }
 
-export const act = (computer: Computer, asked: Act): Promise<Done> => post(computer, PATHS.act, asked);
+export const act = (computer: Computer, asked: Act): Promise<Done> => post(computer, PATHS.act, asked, asked.verb === "start" ? START_MS : ASK_MS);
 
 /** The events in [text] that are whole, and what is left of the next. */
 export function events(text: string): { news: News[]; rest: string } {

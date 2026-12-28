@@ -88,6 +88,7 @@ needs a development build on a phone (`npx expo run:android`, or
 - `src/saved.ts`: the paired computer: its address and, on the local network,
   its pin and this phone's key.
 - `modules/pinned-http/`: the native half of the local network's connection.
+- `src/begun.ts`: threads this phone just started, until their first message.
 - `src/screens/`: Connect, Pairing, Threads, Chat.
 - `src/ui/`: Markdown, Message, the approval and question cards, small parts.
 

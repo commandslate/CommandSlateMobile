@@ -89,9 +89,9 @@ function RiseRow(props: { title: string; note?: string; code?: boolean; icon?: R
 /**
  * [commands]: the `/` commands this chat offers a phone. [others]: the
  * threads a message can refer to. Send queues behind a running turn; Stop is
- * always there while one runs.
+ * always there while one runs. [onBegin] hears a send before its pictures go.
  */
-export function Composer(props: { thread: string; working: boolean; away: boolean; commands: string[]; others: PhoneThread[]; fresh?: boolean; placeholder?: string; tuning?: Tuning; onTune?: (pick: TunePick) => void; where?: Where; onPhoto: (data: string) => Promise<string | null>; onSend: (reply: Reply) => Promise<boolean>; onStop: () => void }) {
+export function Composer(props: { thread: string; working: boolean; away: boolean; commands: string[]; others: PhoneThread[]; fresh?: boolean; placeholder?: string; tuning?: Tuning; onTune?: (pick: TunePick) => void; where?: Where; onPhoto: (data: string) => Promise<string | null>; onBegin?: (text: string, photos: number) => void; onSend: (reply: Reply) => Promise<boolean>; onStop: () => void }) {
   const { c } = useTheme();
   const { thread } = props;
   const [draft, setDraft] = useState<Draft>(() => drafts.get(thread) ?? EMPTY);
@@ -134,6 +134,7 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
     if (off) return;
     setBusy(true);
     setNote(null);
+    props.onBegin?.(said, draft.photos.length);
     // Pictures go first; with one missing, nothing is sent and the draft stays.
     const photos: string[] = [];
     for (const photo of draft.photos) {

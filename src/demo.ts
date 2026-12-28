@@ -183,10 +183,16 @@ export function demoLink(): Link {
     async act(asked: Act) {
       if (asked.verb === "start") {
         const id = `n${++seq}`;
+        // As a computer does: a while for its worktrees, then for its agent.
+        await new Promise((done) => setTimeout(done, 1_800));
         const space = PROJECTS.find((one) => one.id === asked.project)?.name ?? "";
         threads.unshift({ id, title: asked.text.split("\n", 1)[0]!.slice(0, 80), space, working: true, at: new Date().toISOString() });
-        chats.set(id, { threadId: id, working: true, more: false, messages: [say("user", asked.text)] });
-        settle(id, "These are sample threads, so nothing ran. On a paired computer an agent would start on this now.");
+        chats.set(id, { threadId: id, working: false, more: false, messages: [] });
+        setTimeout(() => {
+          chats.set(id, { threadId: id, working: true, more: false, messages: [say("user", asked.text)] });
+          publish(id);
+          settle(id, "These are sample threads, so nothing ran. On a paired computer an agent would start on this now.");
+        }, 1_800);
         publish();
         return { thread: id };
       }

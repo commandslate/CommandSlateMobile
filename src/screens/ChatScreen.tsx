@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Compone
 import { ActivityIndicator, Animated, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { begunOf, forgetBegun } from "../begun";
 import { NotDone } from "../client";
 import { useSession } from "../session";
 import { radius, space, TOUCH, type, useTheme } from "../theme";
@@ -16,6 +17,7 @@ import { TerminalsSheet } from "../ui/TerminalsSheet";
 import { FilesSheet } from "../ui/FilesSheet";
 import { GitSheet } from "../ui/GitSheet";
 import { Sheet, SheetGroup, SheetRow } from "../ui/Sheet";
+import { Starting } from "../ui/Starting";
 import { Timeline } from "../ui/Timeline";
 import { Composer } from "../ui/Composer";
 import { AgentMark } from "../ui/Marks";
@@ -116,6 +118,13 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
   if (live) remember(seenChats, thread, live);
   // A thread opened before shows what it last held until the computer answers.
   const chat = live ?? seenChats.get(thread) ?? null;
+  // Just started from here, and nothing said in it yet: its agent is still on its way up.
+  const [begun] = useState(() => begunOf(thread));
+  const spoken = !!chat && (chat.messages.length > 0 || !!chat.question || !!chat.approvals?.length);
+  const starting = spoken || session.gone ? undefined : begun;
+  useEffect(() => {
+    if (spoken) forgetBegun(thread);
+  }, [spoken, thread]);
   const about = session.threads?.find((one) => one.id === thread);
   const away = session.offline || !session.engine;
   // What the thread runs on; a computer that does not say leaves the pill off.
@@ -162,7 +171,7 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
   const atEnd = useRef(true);
   // A chat opens at its end; its rows are measured over a few frames, each of which would otherwise read as scrolled up.
   const opening = useRef(0);
-  const read = chat !== null;
+  const read = chat !== null || starting !== undefined;
   // A chat is first drawn from its top; it shows once it stands at its end, so nothing is seen to jump.
   const settle = useRef(new Animated.Value(read ? 0 : 1)).current;
   useLayoutEffect(() => {
@@ -263,9 +272,10 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
           {
             <View style={{ gap: space.lg }}>
               {session.gone ? <Text style={note}>{t.gone}</Text> : null}
-              {!chat && !session.gone ? <Skeleton rows={5} /> : null}
+              {starting ? <Starting begun={starting} stage="agent" /> : null}
+              {!chat && !session.gone && !starting ? <Skeleton rows={5} /> : null}
               {chat?.more ? <Button kind="quiet" label={t.earlier} disabled={paging || away} onPress={earlier} /> : null}
-              {chat && chat.messages.length === 0 ? <Text style={note}>{t.emptyChat}</Text> : null}
+              {chat && chat.messages.length === 0 && !starting ? <Text style={note}>{t.emptyChat}</Text> : null}
             </View>
           }
           {chat ? <Timeline messages={chat.messages} working={chat.working} subAgents={chat.subAgents} workflowRuns={chat.workflowRuns} fetchShown={fetchShown} /> : null}
@@ -273,7 +283,7 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
           {chat?.usageLimit ? <LimitCard limit={chat.usageLimit} /> : null}
           {
             <View style={{ gap: space.lg + 2 }}>
-              {chat?.queued?.map((turn) => (
+              {(starting ? undefined : chat?.queued)?.map((turn) => (
                 <View key={turn.id} style={{ alignSelf: "flex-end", maxWidth: "88%", borderRadius: radius.xl, borderWidth: 1, borderStyle: "dashed", borderColor: c.borderStrong, paddingVertical: space.md + 2, paddingHorizontal: space.lg + 2, gap: space.xs }}>
                   <Text style={{ color: c.text2, fontSize: type.base, lineHeight: 22 }}>{turn.text}</Text>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: space.xl }}>
@@ -287,7 +297,7 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
                   </View>
                 </View>
               ))}
-              {chat && (chat.working || chat.waking) && !approval && !chat.question ? (
+              {chat && !starting && (chat.working || chat.waking) && !approval && !chat.question ? (
                 <Working since={asked?.at} tokens={chat.turnOutputTokens} waking={!!chat.waking && !chat.working} />
               ) : null}
               {chat?.repoRequest ? <Text style={note}>{t.repoRequest(chat.repoRequest.repo)}</Text> : null}

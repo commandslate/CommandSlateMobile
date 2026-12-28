@@ -74,7 +74,7 @@ export function ConnectScreen(props: { notice?: { title: string; words: string }
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: space.xxl, gap: space.xxl }}>
           <View style={{ gap: space.lg }}>
             <Text style={{ color: c.text3, fontSize: type.small, fontWeight: "600", letterSpacing: 0.4 }}>{t.appName}</Text>
-            <Text accessibilityRole="header" style={{ color: c.text, fontSize: type.headline, fontWeight: "600", lineHeight: 34 }}>
+            <Text accessibilityRole="header" style={{ color: c.text, fontSize: type.headline, fontWeight: "600", lineHeight: 28 }}>
               {props.notice?.title ?? t.connectTitle}
             </Text>
             <Text style={{ color: c.text2, fontSize: type.base, lineHeight: 23 }}>{props.notice?.words ?? t.connectWords}</Text>

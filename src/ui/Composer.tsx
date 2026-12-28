@@ -3,9 +3,10 @@
 // What is typed is kept per thread, so leaving a chat loses nothing.
 import { Archive, ArchiveRestore, ArrowUp, AtSign, Camera, GitFork, Image as ImageIcon, Plus, Search, Square, X } from "lucide-react-native";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Image, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Image, Platform, Pressable, ScrollView, Text, View } from "react-native";
 
 import { MAX_PHOTOS, pickPhotos, takePhoto, type Photo } from "../photos";
+import { GrowingInput } from "./GrowingInput";
 import { AgentMark, ProjectTile } from "./Marks";
 import { ModelSheet, type Tuning, type TunePick } from "./ModelSheet";
 import { useSession } from "../session";
@@ -233,18 +234,12 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
             ))}
           </ScrollView>
         ) : null}
-        <TextInput
-          multiline
-          rows={1}
+        <GrowingInput
           value={draft.text}
-          onChangeText={(text) => (change({ text }), setPlus(false), setTune(false))}
+          onChangeText={(text) => (change({ text }), setPlus(false), setTune(false), setPlace(false))}
           editable={!props.away}
           placeholder={props.placeholder ?? (props.working ? t.replyQueue : t.reply)}
           accessibilityLabel={t.reply}
-          placeholderTextColor={c.textOff}
-          selectionColor={c.accent}
-          cursorColor={c.accent}
-          style={{ minHeight: 46, maxHeight: 180, color: c.text, fontSize: 17, lineHeight: 24, paddingTop: 10, paddingBottom: 8, paddingHorizontal: space.md }}
         />
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
           <Pressable accessibilityRole="button" accessibilityLabel={t.plus} accessibilityState={{ expanded: plus }} hitSlop={6} disabled={props.away} onPress={() => (setTune(false), setPlace(false), setPlus((was) => !was))} style={({ pressed }) => ({ ...round, borderWidth: 1, borderColor: c.border, backgroundColor: plus ? c.raised : "transparent", opacity: props.away ? 0.4 : pressed ? 0.6 : 1 })}>

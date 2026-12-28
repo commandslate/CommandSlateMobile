@@ -549,7 +549,7 @@ export const words = {
   gone: "This thread is closed, or this phone cannot open it.",
   queued: "Waiting its turn",
   reply: "Reply…",
-  replyQueue: "Reply, and it goes when this turn ends…",
+  replyQueue: "Reply after this turn…",
   queueIt: "Send when this turn ends",
   plus: "More to add",
   researchMode: "Research mode",

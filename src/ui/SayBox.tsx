@@ -3,11 +3,12 @@
 // those take: words, Send and Stop.
 import { ArrowUp, Square } from "lucide-react-native";
 import type { ReactNode } from "react";
-import { Pressable, TextInput, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { radius, space, useTheme } from "../theme";
 import { tap } from "../touch";
 import { words as t } from "../words";
+import { GrowingInput } from "./GrowingInput";
 
 const round = { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" } as const;
 
@@ -17,7 +18,7 @@ export function SayBox(props: { value: string; onChange: (text: string) => void;
   return (
     <View style={{ paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.lg }}>
       <View style={{ backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderStrong, borderRadius: radius.xl + 8, paddingHorizontal: space.md, paddingTop: space.sm, paddingBottom: space.sm + 1, gap: space.sm }}>
-        <TextInput multiline rows={1} value={props.value} onChangeText={props.onChange} placeholder={props.placeholder} accessibilityLabel={props.placeholder} placeholderTextColor={c.textOff} selectionColor={c.accent} cursorColor={c.accent} style={{ minHeight: 46, maxHeight: 160, color: c.text, fontSize: 17, lineHeight: 24, paddingTop: 10, paddingBottom: 8, paddingHorizontal: space.md }} />
+        <GrowingInput value={props.value} onChangeText={props.onChange} placeholder={props.placeholder} accessibilityLabel={props.placeholder} />
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
           {props.lead}
           <View style={{ flex: 1 }} />

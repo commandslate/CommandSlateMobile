@@ -2,7 +2,7 @@
 // the same asks the real link does, from memory, and reaches nothing.
 import { NotDone } from "./client";
 import type { Link } from "./link";
-import type { Act, Archived, Chat, ChatMessage, Making, News, PhoneAgent, PhoneEnvironment, PhoneProject, PhoneThread, SideChat, SpacePrefs, Term } from "./wire";
+import type { Act, Archived, Chat, ChatMessage, Making, News, PhoneAgent, PhoneEnvironment, PhoneProject, PhoneThread, SideChat, SpacePrefs, Term, ThreadRepo } from "./wire";
 
 const MIN = 60_000;
 const ago = (minutes: number) => new Date(Date.now() - minutes * MIN).toISOString();
@@ -16,6 +16,9 @@ const demoMemory = { text: "Prefers small pull requests. The limiter lives in bi
 const demoMate: ChatMessage[] = [{ id: "d1", kind: "assistant", text: "I read the limiter change. Two things: the key should include the route, and the test for bursts is missing." } as ChatMessage];
 const demoArchive: Archived[] = [{ id: "a-1", title: "Try the new gateway locally", space: "billing-api", at: "2026-12-20T10:00:00Z" }, { id: "a-2", title: "Old onboarding copy", space: "", at: "2026-12-11T10:00:00Z" }];
 const demoPrefs: SpacePrefs = { access: "full", away: "wait", questions: true, diffBase: "remote", agent: null };
+/** The sample project's repos, and which of them its threads work in. */
+let demoRepos: ThreadRepo[] = [{ id: "r1", name: "billing-api", on: true }, { id: "r2", name: "storefront-web", on: true }, { id: "r3", name: "design-tokens", on: false }];
+let demoBehind = 2;
 const demoTerms: Term[] = [{ id: "term1", title: "Terminal 1", running: true, run: false }, { id: "term2", title: "web dev", running: true, run: true }];
 const demoTerm: string[] = ["$ npm test", "", "> storefront@1.4.0 test", "> vitest run", "", " ✓ src/login.test.ts (3)", " ✓ src/cart.test.ts (7)", "", " Test Files  2 passed (2)", "$ "];
 let seq = 0;
@@ -259,16 +262,24 @@ export function demoLink(): Link {
     async act(asked: Act) {
       if (asked.verb === "start") {
         const id = `n${++seq}`;
-        // As a computer does: a while for its worktrees, then for its agent.
-        await new Promise((done) => setTimeout(done, 1_800));
-        const space = PROJECTS.find((one) => one.id === asked.project)?.name ?? "";
+        // As a computer does: a while to make it, then for its agent, which then finds its repo.
+        await new Promise((done) => setTimeout(done, 900));
+        const project = PROJECTS.find((one) => one.id === asked.project);
+        const space = project?.name ?? "";
+        const tagged = project?.repos?.filter((one) => asked.repos?.includes(one.id)) ?? [];
+        const repo = (tagged[0] ?? project?.repos?.[0])?.name;
+        const facts = { repo, ...(tagged.length > 1 ? { moreRepos: tagged.length - 1 } : {}) };
         const on = ENVIRONMENTS.find((one) => one.id === asked.environment);
-        threads.unshift({ id, title: asked.text.split("\n", 1)[0]!.slice(0, 80), space, ...(on ? { computer: on.name } : {}), working: true, at: new Date().toISOString() });
+        threads.unshift({ id, title: asked.text.split("\n", 1)[0]!.slice(0, 80), space, ...(on ? { computer: on.name } : {}), working: true, at: new Date().toISOString(), row: tagged.length > 0 ? facts : {} });
         chats.set(id, { threadId: id, working: false, more: false, messages: [] });
         setTimeout(() => {
           chats.set(id, { threadId: id, working: true, more: false, messages: [say("user", asked.text, { at: Date.now() })] });
           publish(id);
-          settle(id, "These are sample threads, so nothing ran. On a paired computer an agent would start on this now.");
+          setTimeout(() => {
+            if (repo && threads.some((one) => one.id === id)) Object.assign(row(id), { row: facts });
+            publish(id);
+            settle(id, "These are sample threads, so nothing ran. On a paired computer an agent would start on this now.");
+          }, 2_500);
         }, 1_800);
         publish();
         return { thread: id };
@@ -427,7 +438,18 @@ export function demoLink(): Link {
       if (asked.verb === "files") return { folder: { cut: false, entries: asked.path ? [{ name: "charges.ts", dir: false, size: 2140 }, { name: "refunds.ts", dir: false, size: 980 }] : [{ name: "src", dir: true }, { name: "README.md", dir: false, size: 512 }, { name: "logo.png", dir: false, size: 48213 }] } };
       if (asked.verb === "file") return { file: asked.path.endsWith(".png") ? { kind: "refused", why: "binary" } : { kind: "text", version: "v1", text: "import { sdk } from \"./sdk\";\n\nexport async function charge(amount: number) {\n  return sdk.charges.create({ amount });\n}\n" } };
       if (asked.verb === "fileSave") return { saved: { ok: true, version: "v" + Date.now() } };
-      if (asked.verb === "git") return { git: asked.thread === "t4" ? [] : [{ id: "r1", name: "billing-api", branch: "chore/payments-sdk-9", upstream: true, ahead: 3, behind: 1, changed: 4, added: 230, removed: 187, conflicts: 0 }, { id: "r2", name: "storefront-web", branch: "chore/payments-sdk-9", upstream: false, ahead: 0, behind: 0, changed: 0, added: 0, removed: 0, conflicts: 0 }] };
+      if (asked.verb === "git") {
+        const clean = { branch: "chore/payments-sdk-9", base: "main", upstream: false, ahead: 0, behind: 0, changed: 0, added: 0, removed: 0, conflicts: 0 };
+        const git = demoRepos.filter((one) => one.on).map(({ id, name }) => ({ ...clean, id, name, ...(id === "r1" ? { upstream: true, ahead: 3, behind: 1, behindBase: demoBehind, changed: 4, added: 230, removed: 187 } : {}) }));
+        return { git: asked.thread === "t4" ? [] : git };
+      }
+      if (asked.verb === "mergeBase") {
+        const count = demoBehind;
+        demoBehind = 0;
+        return { gitDone: { ok: true, message: `Merged ${count} commits from main into chore/payments-sdk-9 in billing-api.` } };
+      }
+      if (asked.verb === "repos") return { repos: demoRepos };
+      if (asked.verb === "repoSet") return { repos: (demoRepos = demoRepos.map((one) => (one.id === asked.repo ? { ...one, on: asked.on } : one))) };
       if (asked.verb === "gitDo") return { gitDone: { ok: asked.op !== "pull", message: asked.op === "pull" ? "fatal: Not possible to fast-forward, aborting." : asked.op === "commit" ? "[chore/payments-sdk-9 4f1c2aa] " + asked.message : "Everything up-to-date" } };
       if (asked.verb === "runs") return { runs: asked.thread === "t3" ? [{ id: "run1", title: "billing-api:dev", at: "localhost:5173", byAgent: true }] : [] };
       if (asked.verb === "preview") return { preview: "https://example.com/" };

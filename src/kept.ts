@@ -6,14 +6,16 @@ import { useSyncExternalStore } from "react";
 
 import type { Photo } from "./photos";
 import type { Tuned } from "./runs";
-import type { Chat, PhoneTuning } from "./wire";
+import type { Chat, GitRepo, PhoneTuning } from "./wire";
 
-export type Draft = { text: string; research: boolean; diagram: boolean; refs: string[]; photos: Photo[] };
+/** [repos]: the ones a new thread is tagged with, by id. */
+export type Draft = { text: string; research: boolean; diagram: boolean; refs: string[]; repos: string[]; photos: Photo[] };
 /** Each thread's words not yet sent. */
 export const drafts = new Map<string, Draft>();
 /** The last few threads opened, as they last stood: opening one again starts from that, not from nothing. */
 export const seenChats = new Map<string, Chat>();
 export const seenTuning = new Map<string, PhoneTuning>();
+export const seenRepos = new Map<string, GitRepo[]>();
 
 export function remember<T>(kept: Map<string, T>, thread: string, value: T): void {
   kept.delete(thread);
@@ -34,6 +36,8 @@ export function carry(from: string, to: string): void {
   const tuning = seenTuning.get(from);
   if (tuning && !seenTuning.has(to)) remember(seenTuning, to, tuning);
   seenTuning.delete(from);
+  // Its repos are other clones there, so they are read anew.
+  seenRepos.delete(from);
 }
 
 /** A new project's form. [named]: the clone's name is the operator's own, not the link's. */

@@ -17,8 +17,8 @@ import { AgentWork } from "./Timeline";
 
 const ICONS = { agent: Bot, workflow: Workflow, command: SquareTerminal, monitor: Eye } as const;
 
-/** [chat] is `settled`. [asks]: it waits on the operator, so its turn stands still. [since]: when its turn began. */
-export function LiveStrip(props: { chat: Chat; asks: boolean; since?: number; fetchShown: (message: string) => Promise<Shown | null> }) {
+/** [chat] is `settled`. [asks]: it waits on the operator, so its turn stands still. [since]: when its turn began. [finding]: its agent has yet to put a repo on it. */
+export function LiveStrip(props: { chat: Chat; asks: boolean; finding: boolean; since?: number; fetchShown: (message: string) => Promise<Shown | null> }) {
   const { c } = useTheme();
   const { height } = useWindowDimensions();
   const { chat } = props;
@@ -48,7 +48,7 @@ export function LiveStrip(props: { chat: Chat; asks: boolean; since?: number; fe
   const starts = going.flatMap((one) => (one.since === undefined ? [] : [one.since]));
   const since = turn ? props.since : starts.length > 0 ? Math.min(...starts) : chat.watching?.since;
   const time = since !== undefined && now > since ? span(now - since) : undefined;
-  const head = turn ? (chat.working ? t.workingNow : t.waking) : beside!;
+  const head = turn ? (chat.working ? (props.finding ? t.findingRepo : t.workingNow) : t.waking) : beside!;
   // The turn's own step, then how much it has written; what runs beside it has a line of its own.
   const under = turn ? (doingNow(chat.messages, chat.working) ?? (chat.turnOutputTokens ? t.tokens(count(chat.turnOutputTokens)) : undefined)) : (going.length === 1 ? going[0]!.doing : agents > 0 ? t.goingAfter : undefined);
   const Arrow = open ? ChevronDown : ChevronUp;

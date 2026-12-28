@@ -1,7 +1,8 @@
 // Sample threads, for looking around with no computer paired. It answers
 // the same asks the real link does, from memory, and reaches nothing.
+import { NotDone } from "./client";
 import type { Link } from "./link";
-import type { Act, Archived, Chat, ChatMessage, News, PhoneAgent, PhoneEnvironment, PhoneProject, PhoneThread, SideChat, SpacePrefs, Term } from "./wire";
+import type { Act, Archived, Chat, ChatMessage, Making, News, PhoneAgent, PhoneEnvironment, PhoneProject, PhoneThread, SideChat, SpacePrefs, Term } from "./wire";
 
 const MIN = 60_000;
 const ago = (minutes: number) => new Date(Date.now() - minutes * MIN).toISOString();
@@ -175,6 +176,10 @@ export function demoLink(): Link {
       if (chat) one.tell({ event: "chat", data: { type: "threadChat", ...chat } });
     }
   };
+  /** Clones: one from a link with "private" in it fails the first time. */
+  const making: Making[] = [];
+  const cloned = new Set<string>();
+  const tellMaking = () => listeners.forEach((one) => one.tell({ event: "making", data: making.map((m) => ({ ...m })) }));
   const nowOn = (id: string) => ENVIRONMENTS.find((one) => one.name === row(id).computer)?.id ?? "local";
   /** What the card that is up does with its yes or no. */
   let onConfirm: ((yes: boolean) => void) | null = null;
@@ -229,6 +234,7 @@ export function demoLink(): Link {
         on.news({ event: "agents", data: AGENTS });
         on.news({ event: "environments", data: ENVIRONMENTS });
         on.news({ event: "projects", data: PROJECTS });
+        on.news({ event: "making", data: making.map((m) => ({ ...m })) });
         on.news({ event: "threads", data: threads.map((t) => ({ ...t })) });
         // One card to try, the first time the payments thread is opened.
         if (thread === "t3" && !confirmed) {
@@ -254,6 +260,30 @@ export function demoLink(): Link {
         settle(id, "These are sample threads, so nothing ran. On a paired computer an agent would start on this now.");
         publish();
         return { thread: id };
+      }
+      if (asked.verb === "projectNew") {
+        if (PROJECTS.some((one) => one.name === asked.name)) throw new NotDone("refused", `there is a project called ${asked.name} already`);
+        const project: PhoneProject = { id: `p${++seq}`, name: asked.name, hue: (seq * 47) % 360, repos: [{ id: `r${seq}`, name: asked.name }], ...(asked.environment ? { environment: asked.environment } : {}) };
+        if (asked.clone === undefined) {
+          PROJECTS.unshift(project);
+          const { thread } = await this.act({ verb: "start", project: project.id, text: asked.text ?? "", ...(asked.environment ? { environment: asked.environment } : {}) });
+          return { project: project.id, thread };
+        }
+        const one: Making = { id: `mk${seq}`, name: asked.name, state: "cloning" };
+        const link = asked.clone;
+        making.unshift(one);
+        tellMaking();
+        setTimeout(() => {
+          if (link.includes("private") && !cloned.has(link)) Object.assign(one, { state: "failed", why: "The repo was not found, or this computer is not signed in to see it." });
+          else {
+            PROJECTS.unshift(project);
+            Object.assign(one, { state: "done", project: project.id });
+          }
+          cloned.add(link);
+          tellMaking();
+          publish();
+        }, 4_000);
+        return { making: one.id };
       }
       if (asked.verb === "changes")
         return {

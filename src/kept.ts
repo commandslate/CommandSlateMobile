@@ -2,7 +2,10 @@
 // words not yet sent, the chat as it last stood and what it runs on. A
 // thread that moves to another computer gets a new id, and all of it goes
 // along.
+import { useSyncExternalStore } from "react";
+
 import type { Photo } from "./photos";
+import type { Tuned } from "./runs";
 import type { Chat, PhoneTuning } from "./wire";
 
 export type Draft = { text: string; research: boolean; diagram: boolean; refs: string[]; photos: Photo[] };
@@ -32,3 +35,20 @@ export function carry(from: string, to: string): void {
   if (tuning && !seenTuning.has(to)) remember(seenTuning, to, tuning);
   seenTuning.delete(from);
 }
+
+/** A new project's form. [named]: the clone's name is the operator's own, not the link's. */
+export type ProjectForm = { way: "fresh" | "clone"; name: string; text: string; link: string; cloneName: string; named: boolean; environment?: string; tuned?: Tuned };
+const BLANK: ProjectForm = { way: "fresh", name: "", text: "", link: "", cloneName: "", named: false };
+/** The form as it was left, not yet sent. */
+export const projectDraft = { now: BLANK, clear: () => void (projectDraft.now = BLANK) };
+/** What each clone asked from this phone was asked with, to try it again. */
+export const projectAsked = new Map<string, Pick<ProjectForm, "link" | "cloneName" | "named" | "environment">>();
+
+/** Clones the operator has seen to: tried again, gone into, or put out of sight. */
+let hidden: ReadonlySet<string> = new Set();
+const heard = new Set<() => void>();
+export function hideMaking(id: string): void {
+  hidden = new Set(hidden).add(id);
+  heard.forEach((tell) => tell());
+}
+export const useHiddenMaking = (): ReadonlySet<string> => useSyncExternalStore((tell) => (heard.add(tell), () => void heard.delete(tell)), () => hidden);

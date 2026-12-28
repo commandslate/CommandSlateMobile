@@ -11,7 +11,7 @@ import { NotDone } from "./client";
 import { carry } from "./kept";
 import type { Link } from "./link";
 import { STANDARD_ROWS, type Rows } from "./wire";
-import type { Act, Chat, Confirm, Done, PhoneAgent, PhoneEnvironment, PhoneProject, PhoneThread, Start } from "./wire";
+import type { Act, Chat, Confirm, Done, Making, PhoneAgent, PhoneEnvironment, PhoneProject, PhoneThread, Start } from "./wire";
 
 export type Session = {
   demo: boolean;
@@ -22,6 +22,8 @@ export type Session = {
   agents: PhoneAgent[];
   /** The computers a thread can run on, the operator's own first; none from a computer that does not say. */
   environments: PhoneEnvironment[];
+  /** The clones the computer makes; null from one that makes no project from a phone. */
+  making: Making[] | null;
   /** The open thread's chat; null until it is read. */
   chat: Chat | null;
   /** How a thread's row is laid out, as the computer's Settings has it. */
@@ -84,6 +86,7 @@ export function SessionProvider(props: { link: Link; onShut: (why: "revoked" | "
   const [gone, setGone] = useState(false);
   const [offline, setOffline] = useState(false);
   const [engine, setEngine] = useState(true);
+  const [making, setMaking] = useState<Making[] | null>(null);
   const [moved, setMoved] = useState<ReadonlyMap<string, string>>(new Map());
   const [again, setAgain] = useState(0);
   const shut = useRef(props.onShut);
@@ -142,6 +145,7 @@ export function SessionProvider(props: { link: Link; onShut: (why: "revoked" | "
           else if (news.event === "projects") setProjects(news.data);
           else if (news.event === "agents") setAgents(news.data);
           else if (news.event === "environments") setEnvironments(news.data);
+          else if (news.event === "making") setMaking(news.data);
           else if (news.event === "confirm") setConfirm(news.data);
           else if (news.event === "rows") setRows(news.data);
           else if (news.event === "moved") {
@@ -190,6 +194,6 @@ export function SessionProvider(props: { link: Link; onShut: (why: "revoked" | "
     [link],
   );
 
-  const session = useMemo<Session>(() => ({ demo: link.demo, threads, projects, agents, environments, rows, confirm, chat, gone, moved, offline, engine, alerts, setAlerts, look, ask, start }), [link, threads, projects, agents, environments, rows, confirm, chat, gone, moved, offline, engine, alerts, setAlerts, look, ask, start]);
+  const session = useMemo<Session>(() => ({ demo: link.demo, threads, projects, agents, environments, making, rows, confirm, chat, gone, moved, offline, engine, alerts, setAlerts, look, ask, start }), [link, threads, projects, agents, environments, making, rows, confirm, chat, gone, moved, offline, engine, alerts, setAlerts, look, ask, start]);
   return <Context.Provider value={session}>{props.children}</Context.Provider>;
 }

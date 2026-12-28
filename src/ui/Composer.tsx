@@ -1,14 +1,14 @@
 // The reply box, after the desktop's composer: words, the chat's own `/`
 // commands, `@` for another thread, and research and diagram modes behind +.
 // What is typed is kept per thread, so leaving a chat loses nothing.
-import { Archive, ArchiveRestore, ArrowUp, AtSign, Camera, ChevronDown, GitFork, Image as ImageIcon, Monitor, Plus, Search, Square, X } from "lucide-react-native";
+import { Archive, ArchiveRestore, ArrowUp, AtSign, Camera, ChevronDown, FolderPlus, GitFork, Image as ImageIcon, Monitor, Plus, Search, Square, X } from "lucide-react-native";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Image, Platform, Pressable, ScrollView, Text, View } from "react-native";
 
 import { MAX_PHOTOS, pickPhotos, takePhoto, type Photo } from "../photos";
 import { GrowingInput } from "./GrowingInput";
 import { AgentMark, ProjectTile } from "./Marks";
-import { ModelSheet, type Tuning, type TunePick } from "./ModelSheet";
+import { ModelSheet, tuningWords, type Tuning, type TunePick } from "./ModelSheet";
 import { busy as isBusy } from "../going";
 import { useSession } from "../session";
 import { StashSheet } from "./StashSheet";
@@ -53,7 +53,7 @@ function Chip(props: { label: string; icon?: ReactNode; onRemove: () => void }) 
 /** The computer a new thread runs on. [on] is undefined when the one picked is no longer listed. */
 export type OnComputer = { all: PhoneEnvironment[]; on?: PhoneEnvironment; onPick: (id: string) => void };
 /** Where a new thread works: its project, and in worktrees or the checkouts themselves. */
-export type Where = { projects: PhoneProject[]; picked?: string; local: boolean; onPick: (project: string) => void; onLocal: (local: boolean) => void };
+export type Where = { projects: PhoneProject[]; picked?: string; local: boolean; onPick: (project: string) => void; onLocal: (local: boolean) => void; /** Absent where the computer makes no project from a phone. */ onNew?: () => void };
 export type { Tuning, TunePick } from "./ModelSheet";
 
 function RiseHead(props: { words: string }) {
@@ -113,12 +113,7 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
   const noPhotos = on && !on.photos && on.id !== LOCAL ? on.name : null;
   const here = where?.projects.find((one) => one.id === where.picked);
   const running = tuning?.agents.find((one) => one.id === tuning.agent);
-  const model = tuning?.model ?? running?.model;
-  const effort = tuning?.effort ?? running?.effort;
-  const modelName = running?.models?.find((one) => one.id === model)?.name ?? model ?? running?.name;
-  const extra = running?.boost ? (t.boosts[running.boost] ?? { name: running.boost, on: "", off: "" }) : null;
-  const plain = !tuning ? null : !running ? t.agentDefaultShort : effort && modelName ? t.modelAnd(modelName, effort) : (modelName ?? running.name);
-  const pill = plain && extra && tuning?.boost ? t.modelAndBoost(plain, extra.name) : plain;
+  const pill = !tuning ? null : (tuningWords(tuning) ?? t.agentDefaultShort);
   const room = MAX_PHOTOS - draft.photos.length;
   const add = (more: Photo[]) => setDraft((was) => ({ ...was, photos: [...was.photos, ...more].slice(0, MAX_PHOTOS) }));
   useEffect(() => {
@@ -185,6 +180,7 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
           {where.projects.map((one) => (
             <RiseRow key={one.id} title={one.name || t.noProject} icon={<ProjectTile project={one} size={22} />} on={one.id === where.picked} onPress={() => (where.onPick(one.id), setPlace(null))} />
           ))}
+          {where.onNew ? <RiseRow title={t.newProjectMore} icon={<View style={{ width: 22, alignItems: "center" }}><FolderPlus size={18} color={c.text2} /></View>} onPress={() => (setPlace(null), where.onNew!())} /> : null}
           {here?.repos?.length ? <RiseHead words={t.newThreadHow} /> : null}
           {here?.repos?.length ? <RiseRow title={t.worktree} note={t.worktreeNote} on={!where.local} onPress={() => where.onLocal(false)} /> : null}
           {here?.repos?.length ? <RiseRow title={t.inPlace} note={t.inPlaceNote} on={where.local} onPress={() => where.onLocal(true)} /> : null}

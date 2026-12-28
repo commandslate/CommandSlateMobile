@@ -1,4 +1,4 @@
-import { Check, ChevronDown, ChevronRight, GitBranch, GitPullRequest, Moon, Timer, MessagesSquare, Monitor, Pin, Plus, Search, Users } from "lucide-react-native";
+import { Check, ChevronDown, ChevronRight, FolderPlus, GitBranch, GitPullRequest, Moon, Timer, MessagesSquare, Monitor, Pin, Plus, Search, Users } from "lucide-react-native";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, SectionList, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -9,6 +9,7 @@ import { AgentMark, ProjectTile } from "../ui/Marks";
 import { TabBar, useTabBarSpace, type Tab } from "../ui/TabBar";
 import { useSession } from "../session";
 import { tap } from "../touch";
+import { MakingRows } from "../ui/MakingRows";
 import { SearchSheet } from "../ui/MoreSheets";
 import { Face } from "../ui/Face";
 import { Sheet, SheetGroup, SheetRow } from "../ui/Sheet";
@@ -189,10 +190,10 @@ function Row(props: { thread: PhoneThread; rows: Rows; now: number; inProject: b
 type Part = { key: string; title: string; project: boolean; id?: string; count: number; data: PhoneThread[] };
 
 /** Every open thread: those waiting on the operator first, then each project's, as the desktop's side rail has them. */
-export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: (project?: string) => void; onTab: (tab: Tab) => void }) {
+export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: (project?: string) => void; /** [retry]: a clone that failed, to try again. */ onNewProject: (retry?: string) => void; onTab: (tab: Tab) => void }) {
   const { c } = useTheme();
   const foot = useTabBarSpace();
-  const { threads, projects, rows, offline, engine, demo } = useSession();
+  const { threads, projects, making, rows, offline, engine, demo } = useSession();
   const [held, setHeld] = useState<string | null>(null);
   const heldThread = held ? threads?.find((one) => one.id === held) : undefined;
   const [now, setNow] = useState(Date.now);
@@ -280,6 +281,11 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
               {rail.length > 1 ? <ChevronDown size={18} color={c.text3} /> : null}
             </Pressable>
             <View style={{ flex: 1 }} />
+            {making ? (
+              <Pressable accessibilityRole="button" accessibilityLabel={t.newProject} hitSlop={{ top: 8, bottom: 8, left: 8, right: 2 }} onPress={() => (tap(), props.onNewProject())} style={({ pressed }) => ({ width: 38, height: 34, alignItems: "center", justifyContent: "center", marginRight: space.md, borderRadius: 17, borderWidth: 1, borderColor: c.border, backgroundColor: pressed ? c.raised : c.surface })}>
+                <FolderPlus size={16} color={c.text2} />
+              </Pressable>
+            ) : null}
             <Pressable accessibilityRole="button" accessibilityLabel={t.team} hitSlop={8} onPress={() => setTeam({ space: shown, project: projects.find((one) => one.name === shown)?.id })} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.sm, height: 34, paddingHorizontal: space.lg, borderRadius: 17, borderWidth: 1, borderColor: c.border, backgroundColor: pressed ? c.raised : c.surface })}>
               <Users size={15} color={c.text2} />
               <Text style={{ color: c.text, fontSize: type.small, fontWeight: "600" }}>{t.team}</Text>
@@ -289,6 +295,7 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
             <Search size={16} color={c.text3} />
             <TextInput value={query} onChangeText={setQuery} placeholder={t.search} accessibilityLabel={t.search} placeholderTextColor={c.textOff} autoCapitalize="none" autoCorrect={false} returnKeyType="search" style={{ flex: 1, color: c.text, fontSize: type.base, paddingVertical: 0 }} />
           </View>
+          <MakingRows onStart={props.onNew} onRetry={props.onNewProject} />
           </View>
         }
         ListFooterComponent={

@@ -44,6 +44,17 @@ function Bar(props: { on: boolean; short?: boolean }) {
   return <View style={{ width: 3, height: props.short ? 18 : 26, borderRadius: 2, backgroundColor: props.on ? c.accent : "transparent" }} />;
 }
 
+/** What [tuning] comes to in a few words, "Opus 5.6 · medium"; undefined when the pick is the computer's. */
+export function tuningWords(tuning: Tuning): string | undefined {
+  const running = tuning.agents.find((one) => one.id === tuning.agent);
+  if (!running) return undefined;
+  const model = tuning.model ?? running.model;
+  const effort = tuning.effort ?? running.effort;
+  const name = running.models?.find((one) => one.id === model)?.name ?? model ?? running.name;
+  const plain = effort ? t.modelAnd(name, effort) : name;
+  return running.boost && tuning.boost ? t.modelAndBoost(plain, t.boosts[running.boost]?.name ?? running.boost) : plain;
+}
+
 export function ModelSheet(props: { tuning: Tuning; onPick: (pick: TunePick) => void; onClose: () => void }) {
   const { c } = useTheme();
   const { tuning } = props;

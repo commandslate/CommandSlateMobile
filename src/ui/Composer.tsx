@@ -128,6 +128,7 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
   const offered = useMemo(() => (slash === null ? [] : props.commands.filter((name) => name.toLowerCase().includes(slash)).slice(0, 40)), [slash, props.commands]);
   const full = draft.refs.length >= MAX_REFS;
   const found = useMemo(() => (mention === null ? [] : props.others.filter((one) => !draft.refs.includes(one.id) && (one.title || t.untitled).toLowerCase().includes(mention)).slice(0, 8)), [mention, props.others, draft.refs]);
+  const rising = place !== null || plus || offered.length > 0 || found.length > 0;
   const command = commandOf(draft.text);
   // The computer refuses a command this chat does not offer, so the box says so first.
   const unknown = command !== null && !props.commands.some((name) => name.toLowerCase() === command);
@@ -163,8 +164,8 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
   const round = { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" } as const;
 
   return (
-    // Short of room, with the keyboard up, the open list gives way and never the box, so Send stays in view.
-    <View style={{ flexShrink: 1, borderTopWidth: 1, borderTopColor: c.border, backgroundColor: c.bg, paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md, gap: space.md }}>
+    // Short of room, with the keyboard up, the open list gives way and never the box, so Send stays in view. With none open, nothing here does.
+    <View style={{ flexShrink: rising ? 1 : 0, borderTopWidth: 1, borderTopColor: c.border, backgroundColor: c.bg, paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md, gap: space.md }}>
       {note ? <Text style={{ color: c.warning, fontSize: type.small, paddingHorizontal: space.sm }}>{note}</Text> : null}
       {blocked ? <Text accessibilityRole="alert" style={{ color: c.warning, fontSize: type.small, paddingHorizontal: space.sm }}>{blocked}</Text> : null}
       {place === "computer" && computers ? (

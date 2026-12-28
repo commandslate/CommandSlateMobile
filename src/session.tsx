@@ -69,7 +69,10 @@ export function useMoved(thread: string): string {
   const past = new Set<string>();
   let now = thread;
   // One moved there and back may come home to an id it had.
-  while (moved.has(now) && !past.has(now)) (past.add(now), (now = moved.get(now)!));
+  while (moved.has(now) && !past.has(now)) {
+    past.add(now);
+    now = moved.get(now)!;
+  }
   return now;
 }
 

@@ -150,9 +150,12 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
   const [late, setLate] = useState(false);
   const goneNow = session.gone && !moving;
   useEffect(() => {
-    if (!session.gone) return setLate(false);
+    if (!session.gone) return;
     const timer = setTimeout(() => setLate(true), 20_000);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      setLate(false);
+    };
   }, [session.gone]);
   const canMove = session.environments.length > 1 && (!about?.moving || about.moving.state === "failed");
   // Another computer has agents of its own.

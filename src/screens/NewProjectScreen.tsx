@@ -67,7 +67,7 @@ export function NewProjectScreen(props: { retry?: string; onBack: () => void; on
     projectDraft.now = draft;
     sent.current = false;
     setGoing(null);
-  }, [going, state]);
+  }, [going, state, draft]);
 
   const away = offline || !engine;
   const enough = clone ? draft.link.trim() !== "" : draft.name.trim() !== "" && draft.text.trim() !== "";

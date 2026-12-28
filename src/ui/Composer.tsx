@@ -151,7 +151,11 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
       photos.push(id);
     }
     const reply: Reply = { text: said, ...(draft.research ? { research: true as const } : {}), ...(draft.diagram ? { diagram: true as const } : {}), ...(draft.refs.length > 0 ? { refs: draft.refs } : {}), ...(photos.length > 0 ? { photos } : {}) };
-    if (await props.onSend(reply)) setDraft(EMPTY);
+    if (await props.onSend(reply)) {
+      // A started thread takes this box off the screen before its state can settle, so what it kept goes here.
+      drafts.delete(thread);
+      setDraft(EMPTY);
+    }
     setBusy(false);
   };
   const refer = (id: string) => change({ text: draft.text.replace(/(^|\s)@\S*$/, "$1"), refs: [...draft.refs, id] });
@@ -159,7 +163,8 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
   const round = { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" } as const;
 
   return (
-    <View style={{ borderTopWidth: 1, borderTopColor: c.border, backgroundColor: c.bg, paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md, gap: space.md }}>
+    // Short of room, with the keyboard up, the open list gives way and never the box, so Send stays in view.
+    <View style={{ flexShrink: 1, borderTopWidth: 1, borderTopColor: c.border, backgroundColor: c.bg, paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md, gap: space.md }}>
       {note ? <Text style={{ color: c.warning, fontSize: type.small, paddingHorizontal: space.sm }}>{note}</Text> : null}
       {place && where ? (
         <Rise>

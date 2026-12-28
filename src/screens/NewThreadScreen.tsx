@@ -53,14 +53,15 @@ export function NewThreadScreen(props: { project?: string; onBack: () => void; o
       {offline ? <Banner words={t.offline} /> : engine ? null : <Banner words={t.engineRestarting} />}
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: space.xl, padding: space.xxl }}>
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: space.xl, padding: space.xxl, overflow: "hidden" }}>
           {project ? <ProjectTile project={project} size={56} round={16} /> : null}
           <Text style={{ color: c.text, fontSize: type.title, fontWeight: "600", textAlign: "center" }}>{t.newThreadAsk}</Text>
-          {refused ? <Text accessibilityRole="alert" style={{ color: c.warning, fontSize: type.small, textAlign: "center" }}>{refused}</Text> : null}
         </View>
+        {/* By the box, where it is seen with the keyboard up. */}
+        {refused ? <Text accessibilityRole="alert" style={{ color: c.warning, fontSize: type.small, textAlign: "center", paddingHorizontal: space.xl, paddingBottom: space.md }}>{refused}</Text> : null}
         <Composer
           fresh
-          thread={`new:${project?.id ?? ""}`}
+          thread="new"
           working={false}
           away={away || !project}
           commands={[]}

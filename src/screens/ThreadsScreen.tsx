@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ComputerBar } from "../ui/ComputerBar";
 import { Rail } from "../ui/Rail";
+import { FloatingBar, GlassButton, GlassTitle } from "../ui/Glass";
 import { TabBar, useTabBarSpace, type Tab } from "../ui/TabBar";
 import { useSession } from "../session";
 import { tap } from "../touch";
@@ -39,6 +40,7 @@ function topOf(one: PhoneThread, byId: ReadonlyMap<string, PhoneThread>): PhoneT
 export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: (project?: string, computer?: string) => void; /** [retry]: a clone that failed, to try again. */ onNewProject: (retry?: string) => void; onTab: (tab: Tab) => void }) {
   const { c } = useTheme();
   const foot = useTabBarSpace();
+  const [head, setHead] = useState(TOUCH + space.md);
   const { threads, projects, environments, making, rows, offline, engine, demo } = useSession();
   const [held, setHeld] = useState<string | null>(null);
   const heldThread = held ? threads?.find((one) => one.id === held) : undefined;
@@ -145,31 +147,23 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
       {demo ? <Banner tone="note" words={t.demoBanner} /> : offline ? <Banner words={t.offline} /> : engine ? null : <Banner words={t.engineRestarting} />}
       <View style={{ flex: 1, flexDirection: "row", backgroundColor: c.bg }}>
       {rail.length > 1 ? <Rail items={rail} picked={shown} onPick={setPicked} /> : null}
+      <View style={{ flex: 1, overflow: "hidden", backgroundColor: c.list, borderTopLeftRadius: rail.length > 1 ? radius.xl : 0 }}>
+      <FloatingBar ground={c.list} onHeight={setHead}>
+        {/* Small: the rail's lit icon has said where this is already. */}
+        <GlassTitle title={shown === null ? t.threads : shown || t.noProject} />
+        {making ? <GlassButton label={t.newProject} icon={<FolderPlus size={19} color={c.text} />} onPress={() => (tap(), props.onNewProject())} /> : null}
+        <GlassButton label={t.team} words={t.team} icon={<Users size={17} color={c.text} />} onPress={() => setTeam({ space: shown, project: projects.find((one) => one.name === shown)?.id })} />
+      </FloatingBar>
       <SectionList
-        style={{ flex: 1, backgroundColor: c.list, borderTopLeftRadius: rail.length > 1 ? radius.xl : 0 }}
+        style={{ flex: 1 }}
+        scrollIndicatorInsets={{ top: head }}
         sections={sections}
         keyExtractor={(thread, index) => `${index}:${thread.id}`}
         stickySectionHeadersEnabled={false}
-        contentContainerStyle={{ paddingHorizontal: rail.length > 1 ? space.md : space.lg, paddingBottom: foot }}
+        contentContainerStyle={{ paddingHorizontal: rail.length > 1 ? space.md : space.lg, paddingTop: head + space.sm, paddingBottom: foot }}
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
           <View style={{ paddingHorizontal: space.sm }}>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: space.md, paddingBottom: space.md }}>
-            {/* Small: the rail's lit icon has said where this is already. */}
-            <Text accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1, paddingLeft: space.sm, color: c.text, fontSize: type.large, fontWeight: "600" }}>
-              {shown === null ? t.threads : shown || t.noProject}
-            </Text>
-            <View style={{ flex: 1 }} />
-            {making ? (
-              <Pressable accessibilityRole="button" accessibilityLabel={t.newProject} hitSlop={{ top: 8, bottom: 8, left: 8, right: 2 }} onPress={() => (tap(), props.onNewProject())} style={({ pressed }) => ({ width: 34, height: 30, alignItems: "center", justifyContent: "center", marginRight: space.md, borderRadius: 15, borderWidth: 1, borderColor: c.border, backgroundColor: pressed ? c.raised : c.surface })}>
-                <FolderPlus size={16} color={c.text2} />
-              </Pressable>
-            ) : null}
-            <Pressable accessibilityRole="button" accessibilityLabel={t.team} hitSlop={8} onPress={() => setTeam({ space: shown, project: projects.find((one) => one.name === shown)?.id })} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.sm, height: 30, paddingHorizontal: space.lg - 2, borderRadius: 15, borderWidth: 1, borderColor: c.border, backgroundColor: pressed ? c.raised : c.surface })}>
-              <Users size={14} color={c.text2} />
-              <Text style={{ color: c.text, fontSize: type.small, fontWeight: "600" }}>{t.team}</Text>
-            </Pressable>
-          </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, height: 38, paddingHorizontal: space.lg, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: radius.lg }}>
             <Search size={15} color={c.text3} />
             <TextInput value={query} onChangeText={setQuery} placeholder={t.search} accessibilityLabel={t.search} placeholderTextColor={c.textOff} autoCapitalize="none" autoCorrect={false} returnKeyType="search" style={{ flex: 1, alignSelf: "stretch", color: c.text, fontSize: type.row, paddingVertical: 0 }} />
@@ -252,6 +246,7 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
           />
         )}
       />
+      </View>
       </View>
       {said !== null ? <SearchSheet first={said} onOpen={(thread) => (setSaid(null), props.onOpen(thread))} onClose={() => setSaid(null)} /> : null}
       {heldThread ? <ThreadActions thread={heldThread} onClose={() => setHeld(null)} /> : null}

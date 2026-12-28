@@ -2,7 +2,7 @@
 // agent starts on at once, or a repo to clone. The computer does both; a
 // clone takes a while, so it can be left to itself and is found in the
 // thread list.
-import { ChevronLeft, ChevronRight, Monitor, Sparkles } from "lucide-react-native";
+import { ChevronRight,Monitor, Sparkles } from "lucide-react-native";
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -13,6 +13,7 @@ import { useRuns } from "../runs";
 import { useSession } from "../session";
 import { radius, space, TOUCH, type, useTheme } from "../theme";
 import { tap } from "../touch";
+import { TitleBar, useBarHeight } from "../ui/Glass";
 import { GrowingInput } from "../ui/GrowingInput";
 import { AgentMark } from "../ui/Marks";
 import { ModelSheet, tuningWords } from "../ui/ModelSheet";
@@ -35,6 +36,7 @@ export function NewProjectScreen(props: { retry?: string; onBack: () => void; on
     const failed = props.retry ? making?.find((one) => one.id === props.retry) : undefined;
     return props.retry ? { ...projectDraft.now, way: "clone" as const, ...(projectAsked.get(props.retry) ?? { link: "", cloneName: failed?.name ?? "", named: true }) } : projectDraft.now;
   });
+  const [head, setHead] = useBarHeight();
   const sent = useRef(false);
   const runs = useRuns(undefined, draft);
   useEffect(() => {
@@ -98,7 +100,7 @@ export function NewProjectScreen(props: { retry?: string; onBack: () => void; on
   // With the keyboard up, the field typed in is brought to where it can be seen.
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const tops = useRef<Record<string, number>>({});
-  const toField = (key: string) => setTimeout(() => scroll.current?.scrollTo({ y: Math.max(0, (tops.current[key] ?? 0) - space.md), animated: true }), 300);
+  const toField = (key: string) => setTimeout(() => scroll.current?.scrollTo({ y: Math.max(0, (tops.current[key] ?? 0) - head - space.md), animated: true }), 300);
   const field = (key: string, label: string, box: ReactNode, under?: ReactNode) => (
     <View onLayout={(e) => (tops.current[key] = e.nativeEvent.layout.y)} style={{ gap: space.md }}>
       <Text style={{ color: c.text2, fontSize: type.small, fontWeight: "600", paddingHorizontal: space.sm }}>{label}</Text>
@@ -117,16 +119,8 @@ export function NewProjectScreen(props: { retry?: string; onBack: () => void; on
   const tuning = { agents: runs.agents, ...runs.tuned, pickAgent: true };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingRight: space.xl, paddingLeft: space.sm, minHeight: TOUCH + 8 }}>
-        <Pressable accessibilityRole="button" accessibilityLabel={t.back} hitSlop={6} onPress={props.onBack} style={({ pressed }) => ({ width: TOUCH, height: TOUCH, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
-          <ChevronLeft size={24} color={c.text} />
-        </Pressable>
-        <Text accessibilityRole="header" numberOfLines={1} style={{ flex: 1, color: c.text, fontSize: type.base, fontWeight: "600" }}>
-          {t.newProject}
-        </Text>
-      </View>
-      {offline ? <Banner words={t.offline} /> : engine ? null : <Banner words={t.engineRestarting} />}
+    <SafeAreaView edges={["bottom", "left", "right"]} style={{ flex: 1, backgroundColor: c.bg }}>
+      <TitleBar ground={c.bg} title={t.newProject} foot={offline ? <Banner words={t.offline} /> : engine ? null : <Banner words={t.engineRestarting} />} onBack={props.onBack} onHeight={setHead} />
 
       {going ? (
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: space.xl, padding: space.xxl }}>
@@ -137,7 +131,7 @@ export function NewProjectScreen(props: { retry?: string; onBack: () => void; on
         </View>
       ) : (
         <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-          <ScrollView ref={scroll} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: space.xl, gap: space.xl, width: "100%", maxWidth: 640, alignSelf: "center" }}>
+          <ScrollView ref={scroll} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" scrollIndicatorInsets={{ top: head }} contentContainerStyle={{ padding: space.xl, paddingTop: head + space.lg, gap: space.xl, width: "100%", maxWidth: 640, alignSelf: "center" }}>
             <View accessibilityRole="tablist" style={{ flexDirection: "row", padding: 3, gap: 3, borderRadius: 14, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface }}>
               {(["fresh", "clone"] as const).map((way) => (
                 <Pressable key={way} accessibilityRole="tab" accessibilityState={{ selected: draft.way === way }} onPress={() => (tap(), change({ way }))} style={({ pressed }) => ({ flex: 1, minHeight: TOUCH - 2, alignItems: "center", justifyContent: "center", borderRadius: radius.lg + 1, backgroundColor: draft.way === way ? c.accentSubtle : "transparent", opacity: pressed ? 0.6 : 1 })}>

@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { space, useTheme } from "../theme";
 import { tap } from "../touch";
 import { words as t } from "../words";
+import { Glass } from "./Glass";
 
 export type Tab = "threads" | "settings";
 /** Where the bar is shown from; none of its tabs is lit on a screen that is none of them. */
@@ -12,7 +13,6 @@ export type Place = Tab | "new" | "none";
 
 /** One tab, wide enough to hit without looking and no wider. */
 const TAB = { width: 64, height: 48 } as const;
-const RIM = 1;
 const INSET = 6;
 
 /** How far the bar floats over the screen's foot, clear of the system's own bar. */
@@ -21,22 +21,18 @@ const lifted = (bottom: number): number => Math.max(bottom, space.lg) + space.sm
 /** How much a screen leaves clear at its foot, so its last row is not under the bar. */
 export function useTabBarSpace(): number {
   const { bottom } = useSafeAreaInsets();
-  return lifted(bottom) + TAB.height + 2 * (INSET + RIM) + space.xl;
+  return lifted(bottom) + TAB.height + 2 * INSET + space.xl;
 }
 
 /**
- * The app's three places as one bubble that floats over the screen's foot:
- * the threads, a new thread and the settings. It is as wide as its three icons
- * and stands in the middle; the list beside it still takes a touch. Only the
- * place you are on is lit, on a lighter bubble inside it. What is behind shows
- * faintly through, as glass does.
+ * The app's three places as one bubble of glass that floats over the screen's
+ * foot: the threads, a new thread and the settings. It is as wide as its three
+ * icons and stands in the middle; the list beside it still takes a touch. Only
+ * the place you are on is lit, on a lighter bubble inside it.
  */
 export function TabBar(props: { at: Place; waiting?: number; canNew: boolean; onTab: (tab: Tab) => void; onNew: () => void }) {
   const { c, dark } = useTheme();
   const { bottom } = useSafeAreaInsets();
-  const glass = dark ? "rgba(44,44,46,0.88)" : "rgba(255,255,255,0.9)";
-  const rim = dark ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)";
-  const lift = { shadowColor: "#000", shadowOpacity: dark ? 0.45 : 0.16, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 12 } as const;
   const tab = (id: Place, label: string, Icon: typeof Settings, onPress: () => void, badge = 0, off = false) => {
     const on = props.at === id;
     return (
@@ -54,11 +50,11 @@ export function TabBar(props: { at: Place; waiting?: number; canNew: boolean; on
   };
   return (
     <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, bottom: lifted(bottom), alignItems: "center" }}>
-      <View accessibilityRole="tablist" style={{ flexDirection: "row", alignItems: "center", gap: space.sm, padding: INSET, borderRadius: TAB.height / 2 + INSET + RIM, borderWidth: RIM, borderColor: rim, backgroundColor: glass, ...lift }}>
+      <Glass touch role="tablist" style={{ flexDirection: "row", alignItems: "center", gap: space.sm, padding: INSET, borderRadius: TAB.height / 2 + INSET }}>
         {tab("threads", t.tabThreads, MessagesSquare, () => props.onTab("threads"), props.waiting)}
         {tab("new", t.newThread, SquarePen, props.onNew, 0, !props.canNew)}
         {tab("settings", t.tabSettings, Settings, () => props.onTab("settings"))}
-      </View>
+      </Glass>
     </View>
   );
 }

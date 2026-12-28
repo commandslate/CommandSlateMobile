@@ -1,4 +1,4 @@
-import { Archive, ArrowDown, CircleUser, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, Folder, GitBranch, GitPullRequest, MessagesSquare, Monitor, MonitorUp, Pin, PinOff, Sparkles, AlarmClock, AlarmClockOff, Check, FolderTree, Inbox, X, SquareTerminal, Workflow, FileDiff, Pencil } from "lucide-react-native";
+import { Archive, ArrowDown, CircleUser, ChevronDown, ChevronRight, Ellipsis, Folder, GitBranch, GitPullRequest, MessagesSquare, Monitor, MonitorUp, Pin, PinOff, Sparkles, AlarmClock, AlarmClockOff, Check, FolderTree, Inbox, X, SquareTerminal, Workflow, FileDiff, Pencil } from "lucide-react-native";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { ActivityIndicator, Animated, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -24,6 +24,7 @@ import { SidesSheet } from "../ui/SidesSheet";
 import { TerminalsSheet } from "../ui/TerminalsSheet";
 import { FilesSheet } from "../ui/FilesSheet";
 import { GitSheet } from "../ui/GitSheet";
+import { GlassButton, TitleBar, useBarHeight } from "../ui/Glass";
 import { Sheet, SheetGroup, SheetRow } from "../ui/Sheet";
 import { Starting } from "../ui/Starting";
 import { Timeline } from "../ui/Timeline";
@@ -245,6 +246,7 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
     return () => timers.forEach(clearTimeout);
   }, [rows, read]);
   const note = { color: c.text3, fontSize: type.small, textAlign: "center" } as const;
+  const [head, setHead] = useBarHeight();
   const [behind, setBehind] = useState(false);
   const { ask: askComputer } = session;
   const fetchShown = useCallback((message: string) => askComputer({ verb: "shown", thread, message }).then((done) => done.shown ?? null, () => null), [askComputer, thread]);
@@ -254,16 +256,14 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
   const took = chat && !chat.working && asked && ended && ended.endedAt > asked.at ? (ended.outputTokens ? t.turnTookTokens(span(ended.endedAt - asked.at), count(ended.outputTokens)) : t.turnTook(span(ended.endedAt - asked.at))) : null;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingRight: space.xl, paddingLeft: space.sm, minHeight: TOUCH + 8, borderBottomWidth: 1, borderBottomColor: c.border }}>
-        <Pressable accessibilityRole="button" accessibilityLabel={t.back} hitSlop={6} onPress={props.onBack} style={({ pressed }) => ({ width: TOUCH, height: TOUCH, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
-          <ChevronLeft size={24} color={c.text} />
-        </Pressable>
-        <View style={{ flex: 1, gap: 1 }}>
-          <Text accessibilityRole="header" numberOfLines={1} style={{ color: c.text, fontSize: type.base, fontWeight: "600" }}>
-            {about?.title || t.untitled}
-          </Text>
-          {about?.space || about?.computer || tuning ? (
+    <SafeAreaView edges={["bottom", "left", "right"]} style={{ flex: 1, backgroundColor: c.bg }}>
+      <TitleBar
+        ground={c.bg}
+        title={about?.title || t.untitled}
+        onBack={props.onBack}
+        onHeight={setHead}
+        under={
+          about?.space || about?.computer || tuning ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
               {tuning ? <AgentMark id={tuning.agent} size={11} /> : null}
               <Text numberOfLines={1} style={{ flexShrink: 1, color: c.text3, fontSize: type.tiny }}>
@@ -277,15 +277,12 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
                 </Pressable>
               ) : null}
             </View>
-          ) : null}
-        </View>
-        {chat ? <Mark state={approval || chat.question || about?.waiting ? "waiting" : chat.working || chat.watching || goingOn(chat).length > 0 ? "working" : "idle"} /> : null}
-        {about && !session.gone ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={t.more} hitSlop={6} disabled={away} onPress={() => setMenu(true)} style={({ pressed }) => ({ width: TOUCH, height: TOUCH, marginRight: -space.lg, alignItems: "center", justifyContent: "center", opacity: away ? 0.4 : pressed ? 0.6 : 1 })}>
-            <Ellipsis size={22} color={c.text2} />
-          </Pressable>
-        ) : null}
-      </View>
+          ) : null
+        }
+        mark={chat ? <Mark state={approval || chat.question || about?.waiting ? "waiting" : chat.working || chat.watching || goingOn(chat).length > 0 ? "working" : "idle"} /> : null}
+        end={about && !session.gone ? <GlassButton label={t.more} icon={<Ellipsis size={22} color={c.text} />} disabled={away} onPress={() => setMenu(true)} /> : null}
+        foot={demo ? null : session.offline ? <Banner words={t.offline} /> : session.engine ? null : <Banner words={t.engineRestarting} />}
+      />
       {panel === "prs" ? <RequestsSheet thread={thread} onClose={() => setPanel(null)} /> : null}
       {panel === "sides" || panel === "asked" ? <SidesSheet thread={thread} latest={panel === "asked"} onClose={() => setPanel(null)} /> : null}
       {panel === "account" ? <AccountSheet thread={thread} agent={tuning?.agent} onClose={() => setPanel(null)} /> : null}
@@ -317,7 +314,6 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
           onArchive={() => (setMenu(false), void ask({ verb: "archive", thread }).then((done) => done && props.onBack()))}
         />
       ) : null}
-      {demo ? null : session.offline ? <Banner words={t.offline} /> : session.engine ? null : <Banner words={t.engineRestarting} />}
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         {/* A chat comes a few turns at a time, so its rows are few enough to draw whole. */}
@@ -326,7 +322,8 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
           ref={list}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
-          contentContainerStyle={{ padding: space.xl, gap: space.lg + 2, flexGrow: 1 }}
+          scrollIndicatorInsets={{ top: head }}
+          contentContainerStyle={{ padding: space.xl, paddingTop: head + space.lg, gap: space.lg + 2, flexGrow: 1 }}
           scrollEventThrottle={64}
           onScroll={({ nativeEvent: e }) => {
             atEnd.current = e.contentOffset.y + e.layoutMeasurement.height >= e.contentSize.height - 80;

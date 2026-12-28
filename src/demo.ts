@@ -36,7 +36,7 @@ const AGENTS: PhoneAgent[] = [
 
 /** The operator's own computer, one that is up and takes no pictures, one that does, and one that is off. */
 const ENVIRONMENTS: PhoneEnvironment[] = [
-  { id: "local", name: "Kieran's desktop", ready: true, photos: true },
+  { id: "local", name: "Work desktop", ready: true, photos: true },
   { id: "studio", name: "Studio Mac", ready: true, photos: true, agents: [AGENTS[0]!] },
   { id: "build", name: "Build server", ready: true, agents: [AGENTS[1]!] },
   { id: "attic", name: "Attic Linux box", ready: false },

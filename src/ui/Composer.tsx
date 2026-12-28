@@ -1,7 +1,7 @@
 // The reply box, after the desktop's composer: words, the chat's own `/`
 // commands, `@` for another thread, and research and diagram modes behind +.
 // What is typed is kept per thread, so leaving a chat loses nothing.
-import { Archive, ArchiveRestore, ArrowUp, AtSign, Camera, GitFork, Image as ImageIcon, Plus, Search, Square, X } from "lucide-react-native";
+import { Archive, ArchiveRestore, ArrowUp, AtSign, Camera, ChevronDown, GitFork, Image as ImageIcon, Monitor, Plus, Search, Square, X } from "lucide-react-native";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Image, Platform, Pressable, ScrollView, Text, View } from "react-native";
 
@@ -12,7 +12,7 @@ import { ModelSheet, type Tuning, type TunePick } from "./ModelSheet";
 import { useSession } from "../session";
 import { StashSheet } from "./StashSheet";
 import { mono, radius, space, TOUCH, type, useTheme } from "../theme";
-import type { PhoneProject, PhoneThread } from "../wire";
+import { LOCAL, type PhoneEnvironment, type PhoneProject, type PhoneThread } from "../wire";
 import { tap } from "../touch";
 import { words as t } from "../words";
 
@@ -51,6 +51,8 @@ function Chip(props: { label: string; icon?: ReactNode; onRemove: () => void }) 
 }
 
 /** What the box's model pill shows and offers. [agent] undefined leaves the pick to the computer. */
+/** The computer a new thread runs on. [on] is undefined when the one picked is no longer listed. */
+export type OnComputer = { all: PhoneEnvironment[]; on?: PhoneEnvironment; onPick: (id: string) => void };
 /** Where a new thread works: its project, and in worktrees or the checkouts themselves. */
 export type Where = { projects: PhoneProject[]; picked?: string; local: boolean; onPick: (project: string) => void; onLocal: (local: boolean) => void };
 export type { Tuning, TunePick } from "./ModelSheet";
@@ -70,13 +72,13 @@ function Rise(props: { children: ReactNode }) {
   );
 }
 
-function RiseRow(props: { title: string; note?: string; code?: boolean; icon?: ReactNode; on?: boolean; onPress: () => void }) {
+function RiseRow(props: { title: string; note?: string; code?: boolean; icon?: ReactNode; on?: boolean; /** Listed, but not to be picked. */ off?: boolean; onPress: () => void }) {
   const { c } = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityState={props.on === undefined ? undefined : { selected: props.on }} onPress={props.onPress} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.lg, minHeight: TOUCH, paddingHorizontal: space.xl, paddingVertical: space.md, backgroundColor: pressed ? c.raised : "transparent" })}>
+    <Pressable accessibilityRole="button" accessibilityState={props.on === undefined ? undefined : { selected: props.on, disabled: props.off }} disabled={props.off} onPress={props.onPress} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.lg, minHeight: TOUCH, paddingHorizontal: space.xl, paddingVertical: space.md, backgroundColor: pressed ? c.raised : "transparent" })}>
       {props.icon}
       <View style={{ flex: 1, gap: 1 }}>
-        <Text numberOfLines={1} style={{ color: props.on ? c.accent : c.text, fontSize: props.code ? type.small : type.base, fontFamily: props.code ? mono : undefined, fontWeight: props.on ? "600" : "400" }}>
+        <Text numberOfLines={1} style={{ color: props.off ? c.textOff : props.on ? c.accent : c.text, fontSize: props.code ? type.small : type.base, fontFamily: props.code ? mono : undefined, fontWeight: props.on ? "600" : "400" }}>
           {props.title}
         </Text>
         {props.note ? (
@@ -94,7 +96,7 @@ function RiseRow(props: { title: string; note?: string; code?: boolean; icon?: R
  * threads a message can refer to. Send queues behind a running turn; Stop is
  * always there while one runs.
  */
-export function Composer(props: { thread: string; working: boolean; away: boolean; commands: string[]; others: PhoneThread[]; fresh?: boolean; /** Words and pictures alone: a teammate's chat takes no research or diagram mode. */ bare?: boolean; placeholder?: string; tuning?: Tuning; onTune?: (pick: TunePick) => void; where?: Where; onPhoto: (data: string) => Promise<string | null>; onSend: (reply: Reply) => Promise<boolean>; onStop: () => void }) {
+export function Composer(props: { thread: string; working: boolean; away: boolean; commands: string[]; others: PhoneThread[]; fresh?: boolean; /** Words and pictures alone: a teammate's chat takes no research or diagram mode. */ bare?: boolean; placeholder?: string; tuning?: Tuning; onTune?: (pick: TunePick) => void; where?: Where; /** Only where there is more than one computer to pick from. */ computers?: OnComputer; /** Why nothing can be sent now, said over the box; the draft stays. */ blocked?: string; onPhoto: (data: string) => Promise<string | null>; onSend: (reply: Reply) => Promise<boolean>; onStop: () => void }) {
   const { c } = useTheme();
   const { thread } = props;
   const [draft, setDraft] = useState<Draft>(() => drafts.get(thread) ?? EMPTY);
@@ -106,7 +108,9 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
   const { ask } = useSession();
   const tuning = props.tuning;
   const { where } = props;
-  const [place, setPlace] = useState(false);
+  const [place, setPlace] = useState<"project" | "computer" | null>(null);
+  const { computers } = props;
+  const noPhotos = computers?.on && !computers.on.photos && computers.on.id !== LOCAL ? computers.on.name : null;
   const here = where?.projects.find((one) => one.id === where.picked);
   const running = tuning?.agents.find((one) => one.id === tuning.agent);
   const model = tuning?.model ?? running?.model;
@@ -132,7 +136,8 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
   const command = commandOf(draft.text);
   // The computer refuses a command this chat does not offer, so the box says so first.
   const unknown = command !== null && !props.commands.some((name) => name.toLowerCase() === command);
-  const off = props.away || busy || said === "" || unknown;
+  const blocked = props.blocked ?? (noPhotos && draft.photos.length > 0 ? t.envNoPhotos(noPhotos) : undefined);
+  const off = props.away || busy || said === "" || unknown || blocked !== undefined;
 
   const send = async () => {
     tap();
@@ -166,11 +171,19 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
     // Short of room, with the keyboard up, the open list gives way and never the box, so Send stays in view.
     <View style={{ flexShrink: 1, borderTopWidth: 1, borderTopColor: c.border, backgroundColor: c.bg, paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md, gap: space.md }}>
       {note ? <Text style={{ color: c.warning, fontSize: type.small, paddingHorizontal: space.sm }}>{note}</Text> : null}
-      {place && where ? (
+      {blocked ? <Text accessibilityRole="alert" style={{ color: c.warning, fontSize: type.small, paddingHorizontal: space.sm }}>{blocked}</Text> : null}
+      {place === "computer" && computers ? (
+        <Rise>
+          <RiseHead words={t.envPick} />
+          {computers.all.map((one) => (
+            <RiseRow key={one.id} title={one.name} note={!one.ready ? t.envOffline : one.id === LOCAL ? t.envOwn : undefined} icon={<Monitor size={17} color={one.ready ? c.text2 : c.textOff} />} on={one.id === computers.on?.id} off={!one.ready} onPress={() => (computers.onPick(one.id), setPlace(null))} />
+          ))}
+        </Rise>
+      ) : place === "project" && where ? (
         <Rise>
           <RiseHead words={t.newThreadWhere} />
           {where.projects.map((one) => (
-            <RiseRow key={one.id} title={one.name || t.noProject} icon={<ProjectTile project={one} size={22} />} on={one.id === where.picked} onPress={() => (where.onPick(one.id), setPlace(false))} />
+            <RiseRow key={one.id} title={one.name || t.noProject} icon={<ProjectTile project={one} size={22} />} on={one.id === where.picked} onPress={() => (where.onPick(one.id), setPlace(null))} />
           ))}
           {here?.repos?.length ? <RiseHead words={t.newThreadHow} /> : null}
           {here?.repos?.length ? <RiseRow title={t.worktree} note={t.worktreeNote} on={!where.local} onPress={() => where.onLocal(false)} /> : null}
@@ -179,8 +192,8 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
       ) : null}
       {plus ? (
         <Rise>
-          {CAN_PHOTO ? <RiseRow title={t.choosePhotos} note={room > 0 ? t.choosePhotosNote : t.photosFull} icon={<ImageIcon size={17} color={c.text2} />} onPress={() => (setPlus(false), room > 0 && void pickPhotos(room).then(add, () => {}))} /> : null}
-          {CAN_PHOTO ? <RiseRow title={t.takePhoto} note={room > 0 ? t.takePhotoNote : t.photosFull} icon={<Camera size={17} color={c.text2} />} onPress={() => (setPlus(false), room > 0 && void takePhoto().then((one) => one && add([one]), () => {}))} /> : null}
+          {CAN_PHOTO ? <RiseRow title={t.choosePhotos} note={noPhotos ? t.envNoPhotosNote(noPhotos) : room > 0 ? t.choosePhotosNote : t.photosFull} off={noPhotos !== null} icon={<ImageIcon size={17} color={c.text2} />} onPress={() => (setPlus(false), room > 0 && void pickPhotos(room).then(add, () => {}))} /> : null}
+          {CAN_PHOTO ? <RiseRow title={t.takePhoto} note={noPhotos ? t.envNoPhotosNote(noPhotos) : room > 0 ? t.takePhotoNote : t.photosFull} off={noPhotos !== null} icon={<Camera size={17} color={c.text2} />} onPress={() => (setPlus(false), room > 0 && void takePhoto().then((one) => one && add([one]), () => {}))} /> : null}
           {said !== "" ? <RiseRow title={t.stashKeep} note={t.stashKeepNote} icon={<Archive size={17} color={c.text2} />} onPress={() => (setPlus(false), void ask({ verb: "stashKeep", text: said }).then(() => change({ text: "" }), () => setNote(t.stashNotKept)))} /> : null}
           <RiseRow title={t.stashOpen} note={t.stashOpenNote} icon={<ArchiveRestore size={17} color={c.text2} />} onPress={() => (setPlus(false), setStash(true))} />
           {props.bare ? null : <RiseRow title={t.researchMode} note={t.researchNote} on={draft.research} icon={<Search size={17} color={draft.research ? c.accent : c.text2} />} onPress={() => (change({ research: !draft.research }), setPlus(false))} />}
@@ -239,19 +252,29 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
             ))}
           </ScrollView>
         ) : null}
+        {/* On a line of its own: the row under the words has no room for a third pill on a small phone. */}
+        {computers ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={`${t.envPick}: ${computers.on?.name ?? t.envGone}`} accessibilityState={{ expanded: place === "computer" }} hitSlop={6} onPress={() => (setPlus(false), setTune(false), setPlace((was) => (was === "computer" ? null : "computer")))} style={({ pressed }) => ({ alignSelf: "flex-start", maxWidth: "100%", height: 32, flexDirection: "row", alignItems: "center", gap: space.md, marginTop: space.sm, paddingHorizontal: space.lg, borderRadius: 16, backgroundColor: place === "computer" ? c.raised : c.accentSubtle, opacity: pressed ? 0.6 : 1 })}>
+            <Monitor size={14} color={computers.on?.ready ? c.text2 : c.warning} />
+            <Text numberOfLines={1} style={{ flexShrink: 1, color: computers.on?.ready ? c.text2 : c.warning, fontSize: type.small, fontWeight: "600" }}>
+              {computers.on?.name ?? t.envGone}
+            </Text>
+            <ChevronDown size={14} color={c.text3} />
+          </Pressable>
+        ) : null}
         <GrowingInput
           value={draft.text}
-          onChangeText={(text) => (change({ text }), setPlus(false), setTune(false), setPlace(false))}
+          onChangeText={(text) => (change({ text }), setPlus(false), setTune(false), setPlace(null))}
           editable={!props.away}
           placeholder={props.placeholder ?? (props.working ? t.replyQueue : t.reply)}
           accessibilityLabel={t.reply}
         />
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-          <Pressable accessibilityRole="button" accessibilityLabel={t.plus} accessibilityState={{ expanded: plus }} hitSlop={6} disabled={props.away} onPress={() => (setTune(false), setPlace(false), setPlus((was) => !was))} style={({ pressed }) => ({ ...round, borderWidth: 1, borderColor: c.border, backgroundColor: plus ? c.raised : "transparent", opacity: props.away ? 0.4 : pressed ? 0.6 : 1 })}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t.plus} accessibilityState={{ expanded: plus }} hitSlop={6} disabled={props.away} onPress={() => (setTune(false), setPlace(null), setPlus((was) => !was))} style={({ pressed }) => ({ ...round, borderWidth: 1, borderColor: c.border, backgroundColor: plus ? c.raised : "transparent", opacity: props.away ? 0.4 : pressed ? 0.6 : 1 })}>
             <Plus size={18} color={c.text2} style={{ transform: [{ rotate: plus ? "45deg" : "0deg" }] }} />
           </Pressable>
           {where && here ? (
-            <Pressable accessibilityRole="button" accessibilityLabel={t.newThreadWhere} accessibilityState={{ expanded: place }} hitSlop={6} onPress={() => (setPlus(false), setTune(false), setPlace((was) => !was))} style={({ pressed }) => ({ flexShrink: 1, height: 36, flexDirection: "row", alignItems: "center", gap: space.md, paddingLeft: space.md, paddingRight: space.lg, borderRadius: 18, borderWidth: 1, borderColor: c.border, backgroundColor: place ? c.raised : "transparent", opacity: pressed ? 0.6 : 1 })}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t.newThreadWhere} accessibilityState={{ expanded: place === "project" }} hitSlop={6} onPress={() => (setPlus(false), setTune(false), setPlace((was) => (was === "project" ? null : "project")))} style={({ pressed }) => ({ flexShrink: 1, height: 36, flexDirection: "row", alignItems: "center", gap: space.md, paddingLeft: space.md, paddingRight: space.lg, borderRadius: 18, borderWidth: 1, borderColor: c.border, backgroundColor: place === "project" ? c.raised : "transparent", opacity: pressed ? 0.6 : 1 })}>
               <ProjectTile project={here} size={20} />
               <Text numberOfLines={1} style={{ flexShrink: 1, color: c.text2, fontSize: type.small, fontWeight: "600" }}>
                 {here.name || t.noProject}
@@ -259,7 +282,7 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
             </Pressable>
           ) : null}
           {pill ? (
-            <Pressable accessibilityRole="button" accessibilityLabel={t.tunePick} accessibilityState={{ expanded: tune }} hitSlop={6} disabled={props.away} onPress={() => (setPlus(false), setPlace(false), setTune((was) => !was))} style={({ pressed }) => ({ flexShrink: 1, height: 36, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg, borderRadius: 18, borderWidth: 1, borderColor: c.border, backgroundColor: tune ? c.raised : "transparent", opacity: props.away ? 0.4 : pressed ? 0.6 : 1 })}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t.tunePick} accessibilityState={{ expanded: tune }} hitSlop={6} disabled={props.away} onPress={() => (setPlus(false), setPlace(null), setTune((was) => !was))} style={({ pressed }) => ({ flexShrink: 1, height: 36, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg, borderRadius: 18, borderWidth: 1, borderColor: c.border, backgroundColor: tune ? c.raised : "transparent", opacity: props.away ? 0.4 : pressed ? 0.6 : 1 })}>
               {running ? <AgentMark id={running.id} size={15} /> : null}
               <Text numberOfLines={1} style={{ flexShrink: 1, color: c.text2, fontSize: type.small, fontWeight: "600" }}>
                 {pill}

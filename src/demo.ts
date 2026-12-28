@@ -1,7 +1,7 @@
 // Sample threads, for looking around with no computer paired. It answers
 // the same asks the real link does, from memory, and reaches nothing.
 import type { Link } from "./link";
-import type { Act, Archived, Chat, ChatMessage, News, PhoneAgent, PhoneProject, PhoneThread, SideChat, SpacePrefs, Term } from "./wire";
+import type { Act, Archived, Chat, ChatMessage, News, PhoneAgent, PhoneEnvironment, PhoneProject, PhoneThread, SideChat, SpacePrefs, Term } from "./wire";
 
 const MIN = 60_000;
 const ago = (minutes: number) => new Date(Date.now() - minutes * MIN).toISOString();
@@ -21,7 +21,7 @@ let seq = 0;
 const say = (kind: ChatMessage["kind"], text: string, more: Partial<ChatMessage> = {}): ChatMessage => ({ id: `m${++seq}`, seq, kind, text, at: Date.now() - (100 - seq) * MIN, ...more });
 
 const PROJECTS: PhoneProject[] = [
-  { id: "p1", name: "storefront", hue: 212, repos: [{ id: "r1", name: "storefront-web" }, { id: "r2", name: "storefront-api" }] },
+  { id: "p1", name: "storefront", hue: 212, repos: [{ id: "r1", name: "storefront-web" }, { id: "r2", name: "storefront-api" }], environment: "studio" },
   { id: "p2", name: "billing-api", hue: 334, repos: [{ id: "r3", name: "billing-api" }] },
   { id: "p3", name: "design-system", hue: 152 },
   { id: "p0", name: "" },
@@ -33,11 +33,19 @@ const AGENTS: PhoneAgent[] = [
   { id: "codex", name: "Codex", models: [{ id: "gpt", name: "GPT" }], efforts: ["low", "high"], model: "gpt", boost: "fast" },
 ];
 
+/** The operator's own computer, one that is up and takes no pictures, one that does, and one that is off. */
+const ENVIRONMENTS: PhoneEnvironment[] = [
+  { id: "local", name: "Kieran's desktop", ready: true, photos: true },
+  { id: "studio", name: "Studio Mac", ready: true, photos: true, agents: [AGENTS[0]!] },
+  { id: "build", name: "Build server", ready: true, agents: [AGENTS[1]!] },
+  { id: "attic", name: "Attic Linux box", ready: false },
+];
+
 function sample(): { threads: PhoneThread[]; chats: Map<string, Chat> } {
   const threads: PhoneThread[] = [
     { id: "t1", title: "Fix the flaky login test", space: "storefront", waiting: "approval", working: true, at: ago(1), row: { provider: "claude", model: "opus", repo: "storefront-web", branch: "fix/flaky-login", diff: { added: 42, removed: 9 }, ci: "running", state: { kind: "waiting" }, workedMs: 1260000 } },
     { id: "t2", title: "Add dark mode to the invoice page", space: "storefront", waiting: "question", working: true, at: ago(4), row: { provider: "codex", repo: "storefront-web", moreRepos: 1, branch: "feat/invoice-dark", diff: { added: 118, removed: 31 }, state: { kind: "questions", count: 1 } } },
-    { id: "t3", title: "Upgrade the payments SDK", space: "billing-api", working: true, at: ago(2), row: { provider: "claude", repo: "billing-api", branch: "chore/payments-sdk-9", diff: { added: 230, removed: 187 }, ci: "failed", request: { label: "#48", merged: false }, ticket: "PAY-212", state: { kind: "worked" } } },
+    { id: "t3", title: "Upgrade the payments SDK", space: "billing-api", computer: "Studio Mac", working: true, at: ago(2), row: { provider: "claude", repo: "billing-api", branch: "chore/payments-sdk-9", diff: { added: 230, removed: 187 }, ci: "failed", request: { label: "#48", merged: false }, ticket: "PAY-212", state: { kind: "worked" } } },
     { id: "t4", title: "Write release notes for 2.4", space: "", working: false, at: ago(55), row: { provider: "claude", state: { kind: "ready" }, asleep: true } },
     { id: "t5", title: "Tidy the onboarding copy", space: "storefront", working: false, at: ago(60 * 26), row: { provider: "claude", repo: "storefront-web", branch: "copy/onboarding", ci: "passed", request: { label: "#41", merged: true }, state: { kind: "merged" }, asleep: true } },
   ];
@@ -139,6 +147,7 @@ export function demoLink(): Link {
   const publish = (thread?: string) => {
     for (const one of listeners) {
       one.tell({ event: "agents", data: AGENTS });
+      one.tell({ event: "environments", data: ENVIRONMENTS });
       one.tell({ event: "projects", data: PROJECTS });
       one.tell({ event: "threads", data: threads.map((t) => ({ ...t })) });
       const chat = one.thread && (!thread || thread === one.thread) ? chats.get(one.thread) : undefined;
@@ -165,6 +174,7 @@ export function demoLink(): Link {
         on.state("online");
         on.news({ event: "engine", data: { ready: true } });
         on.news({ event: "agents", data: AGENTS });
+        on.news({ event: "environments", data: ENVIRONMENTS });
         on.news({ event: "projects", data: PROJECTS });
         on.news({ event: "threads", data: threads.map((t) => ({ ...t })) });
         // One card to try, the first time the payments thread is opened.
@@ -185,7 +195,8 @@ export function demoLink(): Link {
       if (asked.verb === "start") {
         const id = `n${++seq}`;
         const space = PROJECTS.find((one) => one.id === asked.project)?.name ?? "";
-        threads.unshift({ id, title: asked.text.split("\n", 1)[0]!.slice(0, 80), space, working: true, at: new Date().toISOString() });
+        const on = ENVIRONMENTS.find((one) => one.id === asked.environment);
+        threads.unshift({ id, title: asked.text.split("\n", 1)[0]!.slice(0, 80), space, ...(on ? { computer: on.name } : {}), working: true, at: new Date().toISOString() });
         chats.set(id, { threadId: id, working: true, more: false, messages: [say("user", asked.text)] });
         settle(id, "These are sample threads, so nothing ran. On a paired computer an agent would start on this now.");
         publish();

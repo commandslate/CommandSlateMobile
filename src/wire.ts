@@ -27,6 +27,8 @@ export type PhoneThread = {
   at: string;
   /** What the desktop's row says of it. */
   row?: RowFacts;
+  /** The name of the other computer it runs on; absent on the operator's own. */
+  computer?: string;
 };
 
 export type RowFacts = {
@@ -146,7 +148,11 @@ export type ChatUpdate = {
 };
 
 /** A project a thread can be started in. Its id is the computer's own; an empty name is the home of threads with no project. */
-export type PhoneProject = { id: string; name: string; icon?: string; hue?: number; repos?: { id: string; name: string }[] };
+export type PhoneProject = { id: string; name: string; icon?: string; hue?: number; repos?: { id: string; name: string }[]; /** The computer a new thread in it starts on by default; absent for the operator's own. */ environment?: string };
+/** The operator's own computer among the environments: always the first. */
+export const LOCAL = "local";
+/** A computer a thread can run on. `agents`: what that one can run, in place of the session's; `photos`: it can be sent pictures. */
+export type PhoneEnvironment = { id: string; name: string; ready: boolean; agents?: PhoneAgent[]; photos?: true };
 
 /** The chat this app holds. */
 export type Chat = {
@@ -177,7 +183,7 @@ export type PhoneAgent = { id: string; name: string; models?: { id: string; name
 export type PhoneTuning = { agent: string; model?: string; effort?: string; boost?: boolean };
 
 /** A new thread, beside its project: its words, what it runs on, the repos it works in and whether in place. */
-export type Start = { text: string; agent?: string; model?: string; effort?: string; boost?: true; repos?: string[]; local?: true; research?: true; diagram?: true; photos?: string[] };
+export type Start = { text: string; agent?: string; model?: string; effort?: string; boost?: true; repos?: string[]; local?: true; research?: true; diagram?: true; photos?: string[]; /** Left out for the operator's own computer: an older desktop refuses a field it does not know. */ environment?: string };
 
 /** A turn that changed files, and how much in each repo. */
 export type PhoneTurn = {
@@ -203,6 +209,7 @@ export type News =
   | { event: "threads"; data: PhoneThread[] }
   | { event: "projects"; data: PhoneProject[] }
   | { event: "agents"; data: PhoneAgent[] }
+  | { event: "environments"; data: PhoneEnvironment[] }
   | { event: "chat"; data: ChatUpdate }
   | { event: "gone"; data: { thread: string } }
   | { event: "revoked"; data: Record<string, never> };

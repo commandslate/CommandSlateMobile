@@ -1,4 +1,4 @@
-import { Archive, ArrowDown, CircleUser, ChevronLeft, ChevronRight, Ellipsis, Folder, GitBranch, GitPullRequest, MessagesSquare, Pin, PinOff, Sparkles, AlarmClock, AlarmClockOff, Check, FolderTree, Inbox, X, SquareTerminal, Workflow, FileDiff, Pencil } from "lucide-react-native";
+import { Archive, ArrowDown, CircleUser, ChevronLeft, ChevronRight, Ellipsis, Folder, GitBranch, GitPullRequest, MessagesSquare, Monitor, Pin, PinOff, Sparkles, AlarmClock, AlarmClockOff, Check, FolderTree, Inbox, X, SquareTerminal, Workflow, FileDiff, Pencil } from "lucide-react-native";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { ActivityIndicator, Animated, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -145,6 +145,8 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
   const chat = live ?? seenChats.get(thread) ?? null;
   const about = session.threads?.find((one) => one.id === thread);
   const away = session.offline || !session.engine;
+  // Another computer has agents of its own.
+  const agents = (about?.computer && session.environments.find((one) => one.name === about.computer)?.agents) || session.agents;
   // What the thread runs on; a computer that does not say leaves the pill off.
   const [tuning, setTuning] = useState<PhoneTuning | null>(() => seenTuning.get(thread) ?? null);
   useEffect(() => {
@@ -235,12 +237,14 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
           <Text accessibilityRole="header" numberOfLines={1} style={{ color: c.text, fontSize: type.base, fontWeight: "600" }}>
             {about?.title || t.untitled}
           </Text>
-          {about?.space || tuning ? (
+          {about?.space || about?.computer || tuning ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
               {tuning ? <AgentMark id={tuning.agent} size={11} /> : null}
               <Text numberOfLines={1} style={{ flexShrink: 1, color: c.text3, fontSize: type.tiny }}>
-                {about?.space || session.agents.find((one) => one.id === tuning?.agent)?.name}
+                {about?.space || agents.find((one) => one.id === tuning?.agent)?.name}
               </Text>
+              {about?.computer ? <Monitor size={11} color={c.text3} style={{ marginLeft: space.sm }} /> : null}
+              {about?.computer ? <Text numberOfLines={1} accessibilityLabel={t.runsOn(about.computer)} style={{ flexShrink: 1, color: c.text3, fontSize: type.tiny }}>{about.computer}</Text> : null}
             </View>
           ) : null}
         </View>
@@ -348,7 +352,7 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
         ) : null}
         <RunBar thread={props.thread} working={chat?.working ?? false} steps={chat?.messages.length ?? 0} />
         {chat?.goal && chat.goal.status !== "complete" ? <GoalBar goal={chat.goal} /> : null}
-        {chat && !session.gone ? <Composer tuning={tuning ? { agents: session.agents.some((one) => one.id === tuning.agent) ? session.agents : [], agent: tuning.agent, model: tuning.model, effort: tuning.effort, boost: tuning.boost, pickAgent: false, access } : undefined} onTune={(pick) => pick.access ? void session.ask({ verb: "prefSet", pref: "access", value: pick.access, thread }).then((done) => setAccess(done.prefs?.space?.access), () => setRefused(t.notSentUnknown)) : void session.ask({ verb: "tune", thread, ...(pick.agent ? { agent: pick.agent } : {}), ...(pick.model ? { model: pick.model } : {}), ...(pick.effort ? { effort: pick.effort } : {}), ...(pick.boost === undefined ? {} : { boost: pick.boost }) }).then((done) => done.tuning && setTuning(done.tuning), (error) => setRefused(error instanceof NotDone && error.message ? t.notSent(error.message) : t.notSentUnknown))} thread={thread} working={chat.working} away={away} commands={chat.slashCommands ?? []} others={others} onPhoto={(data) => session.ask({ verb: "photo", data }).then((done) => done.photo ?? null, () => null)} onSend={(reply) => {
+        {chat && !session.gone ? <Composer tuning={tuning ? { agents: agents.some((one) => one.id === tuning.agent) ? agents : [], agent: tuning.agent, model: tuning.model, effort: tuning.effort, boost: tuning.boost, pickAgent: false, access } : undefined} onTune={(pick) => pick.access ? void session.ask({ verb: "prefSet", pref: "access", value: pick.access, thread }).then((done) => setAccess(done.prefs?.space?.access), () => setRefused(t.notSentUnknown)) : void session.ask({ verb: "tune", thread, ...(pick.agent ? { agent: pick.agent } : {}), ...(pick.model ? { model: pick.model } : {}), ...(pick.effort ? { effort: pick.effort } : {}), ...(pick.boost === undefined ? {} : { boost: pick.boost }) }).then((done) => done.tuning && setTuning(done.tuning), (error) => setRefused(error instanceof NotDone && error.message ? t.notSent(error.message) : t.notSentUnknown))} thread={thread} working={chat.working} away={away} commands={chat.slashCommands ?? []} others={others} onPhoto={(data) => session.ask({ verb: "photo", data }).then((done) => done.photo ?? null, () => null)} onSend={(reply) => {
           // `/btw` is a side chat, as on the computer: asked beside the thread, which never sees it.
           const side = /^\/(?:btw|side)(?:\s+([\s\S]+))?$/.exec(reply.text.trim());
           if (!side) return ask({ verb: "reply", thread, ...reply });

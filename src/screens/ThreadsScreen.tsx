@@ -1,4 +1,4 @@
-import { Check, ChevronDown, ChevronRight, GitBranch, GitPullRequest, Moon, Timer, MessagesSquare, Pin, Plus, Search, Users } from "lucide-react-native";
+import { Check, ChevronDown, ChevronRight, GitBranch, GitPullRequest, Moon, Timer, MessagesSquare, Monitor, Pin, Plus, Search, Users } from "lucide-react-native";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, SectionList, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -157,10 +157,22 @@ function Row(props: { thread: PhoneThread; rows: Rows; now: number; inProject: b
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.md - 1 }}>{sides(line.end)}</View>
         </View>
       ))}
-      {project ? (
-        <Text numberOfLines={1} style={{ color: c.textOff, fontSize: type.tiny }}>
-          {project}
-        </Text>
+      {project || thread.computer ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
+          {project ? (
+            <Text numberOfLines={1} style={{ flexShrink: 1, color: c.textOff, fontSize: type.tiny }}>
+              {project}
+            </Text>
+          ) : null}
+          {thread.computer ? (
+            <View style={{ flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 3 }}>
+              <Monitor size={11} color={c.textOff} />
+              <Text numberOfLines={1} accessibilityLabel={t.runsOn(thread.computer)} style={{ flexShrink: 1, color: c.textOff, fontSize: type.tiny }}>
+                {thread.computer}
+              </Text>
+            </View>
+          ) : null}
+        </View>
       ) : null}
     </Pressable>
   );

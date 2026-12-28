@@ -8,7 +8,8 @@ import type { Photo } from "./photos";
 import type { Tuned } from "./runs";
 import type { Chat, PhoneTuning } from "./wire";
 
-export type Draft = { text: string; research: boolean; diagram: boolean; refs: string[]; photos: Photo[] };
+/** [repos]: the ones a new thread is tagged with, by id. */
+export type Draft = { text: string; research: boolean; diagram: boolean; refs: string[]; repos: string[]; photos: Photo[] };
 /** Each thread's words not yet sent. */
 export const drafts = new Map<string, Draft>();
 /** The last few threads opened, as they last stood: opening one again starts from that, not from nothing. */

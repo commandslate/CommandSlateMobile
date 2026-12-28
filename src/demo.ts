@@ -263,15 +263,17 @@ export function demoLink(): Link {
         await new Promise((done) => setTimeout(done, 900));
         const project = PROJECTS.find((one) => one.id === asked.project);
         const space = project?.name ?? "";
-        const repo = project?.repos?.[0]?.name;
+        const tagged = project?.repos?.filter((one) => asked.repos?.includes(one.id)) ?? [];
+        const repo = (tagged[0] ?? project?.repos?.[0])?.name;
+        const facts = { repo, ...(tagged.length > 1 ? { moreRepos: tagged.length - 1 } : {}) };
         const on = ENVIRONMENTS.find((one) => one.id === asked.environment);
-        threads.unshift({ id, title: asked.text.split("\n", 1)[0]!.slice(0, 80), space, ...(on ? { computer: on.name } : {}), working: true, at: new Date().toISOString(), row: asked.local && repo ? { repo } : {} });
+        threads.unshift({ id, title: asked.text.split("\n", 1)[0]!.slice(0, 80), space, ...(on ? { computer: on.name } : {}), working: true, at: new Date().toISOString(), row: tagged.length > 0 ? facts : {} });
         chats.set(id, { threadId: id, working: false, more: false, messages: [] });
         setTimeout(() => {
           chats.set(id, { threadId: id, working: true, more: false, messages: [say("user", asked.text, { at: Date.now() })] });
           publish(id);
           setTimeout(() => {
-            if (repo && threads.some((one) => one.id === id)) Object.assign(row(id), { row: { repo } });
+            if (repo && threads.some((one) => one.id === id)) Object.assign(row(id), { row: facts });
             publish(id);
             settle(id, "These are sample threads, so nothing ran. On a paired computer an agent would start on this now.");
           }, 2_500);

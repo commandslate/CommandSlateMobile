@@ -1,7 +1,7 @@
 // A thread on its way: what was asked, then each thing the computer does
 // before the agent answers, with the one under way timed. Only what is known
-// is said: the pictures go first, the computer makes the thread, and the agent
-// starts after that. Finding its repo is the agent's first work, which
+// is said: the pictures go first, the computer makes the thread with a worktree
+// of each tagged repo, and the agent starts after that. With none, finding its repo is the agent's first work, which
 // `LiveStrip` says once the chat shows.
 import { Check, Circle } from "lucide-react-native";
 import { useEffect, useState } from "react";
@@ -27,7 +27,7 @@ export function Starting(props: { begun: Begun; stage: StartStage }) {
   }, []);
   const steps: { id: StartStage | "repo"; words: string }[] = [
     ...(begun.photos > 0 ? [{ id: "photos" as const, words: t.startPhotos(begun.photos) }] : []),
-    { id: "thread", words: t.startMaking },
+    { id: "thread", words: begun.worktrees > 0 ? t.startWorktrees(begun.worktrees) : t.startMaking },
     { id: "agent", words: t.startAgent },
     ...(begun.finding ? [{ id: "repo" as const, words: t.findingRepo }] : []),
   ];

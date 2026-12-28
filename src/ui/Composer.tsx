@@ -1,7 +1,7 @@
 // The reply box, after the desktop's composer: words, the chat's own `/`
 // commands, `@` for another thread, and research and diagram modes behind +.
 // What is typed is kept per thread, so leaving a chat loses nothing.
-import { Archive, ArchiveRestore, ArrowUp, AtSign, Camera, ChevronDown, FolderPlus, GitFork, Image as ImageIcon, Monitor, Plus, Search, Square, X } from "lucide-react-native";
+import { Archive, ArchiveRestore, ArrowUp, AtSign, Camera, Check, ChevronDown, Folder, FolderPlus, GitBranch, GitFork, Image as ImageIcon, Monitor, Plus, Search, Square, X } from "lucide-react-native";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Image, Platform, Pressable, ScrollView, Text, View } from "react-native";
 
@@ -21,9 +21,12 @@ import { words as t } from "../words";
 /** The most threads one message refers to: the computer's own cap. */
 const MAX_REFS = 8;
 
-export type Reply = { text: string; research?: true; diagram?: true; refs?: string[]; photos?: string[] };
+/** The most repos a new thread is tagged with: the computer's own cap. */
+const MAX_REPOS = 20;
 
-const EMPTY: Draft = { text: "", research: false, diagram: false, refs: [], photos: [] };
+export type Reply = { text: string; research?: true; diagram?: true; refs?: string[]; /** A new thread's tagged repos. */ repos?: string[]; photos?: string[] };
+
+const EMPTY: Draft = { text: "", research: false, diagram: false, refs: [], repos: [], photos: [] };
 /** A browser has no picker of this kind. */
 const CAN_PHOTO = Platform.OS !== "web";
 
@@ -31,6 +34,11 @@ const CAN_PHOTO = Platform.OS !== "web";
 const slashAt = (text: string): string | null => /^\/(\S*)$/.exec(text)?.[1]?.toLowerCase() ?? null;
 /** The `@` word the box ends with. */
 const mentionAt = (text: string): string | null => /(?:^|\s)@(\S*)$/.exec(text)?.[1]?.toLowerCase() ?? null;
+/** Whether [text] says `@name`, whatever follows it but more of a name. */
+const says = (text: string, name: string): boolean => {
+  const at = `@${name.toLowerCase()}`;
+  return text.toLowerCase().split(/\s+/).some((word) => word.startsWith(at) && !/^[\w-]/.test(word.slice(at.length)));
+};
 /** The command a finished line starts with. */
 const commandOf = (text: string): string | null => /^\/([^\s/]+)/.exec(text.trim())?.[1]?.toLowerCase() ?? null;
 
@@ -52,9 +60,23 @@ function Chip(props: { label: string; icon?: ReactNode; onRemove: () => void }) 
 /** What the box's model pill shows and offers. [agent] undefined leaves the pick to the computer. */
 /** The computer a new thread runs on. [on] is undefined when the one picked is no longer listed. */
 export type OnComputer = { all: PhoneEnvironment[]; on?: PhoneEnvironment; onPick: (id: string) => void };
-/** Where a new thread works: its project, and on the repos its agent picks or, [local], in every checkout itself. */
+/** Where a new thread works: its project, and in worktrees of the repos it is tagged with or, [local], in their checkouts themselves. */
 export type Where = { projects: PhoneProject[]; picked?: string; local: boolean; onPick: (project: string) => void; onLocal: (local: boolean) => void; /** Absent where the computer makes no project from a phone. */ onNew?: () => void };
 export type { Tuning, TunePick } from "./ModelSheet";
+
+/** A small pill over the words that opens a list. */
+function Pill(props: { label: string; words: string; icon: ReactNode; open: boolean; warn?: boolean; onPress: () => void }) {
+  const { c } = useTheme();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={props.label} accessibilityState={{ expanded: props.open }} hitSlop={6} onPress={props.onPress} style={({ pressed }) => ({ maxWidth: "100%", height: 32, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg, borderRadius: 16, backgroundColor: props.open ? c.raised : c.accentSubtle, opacity: pressed ? 0.6 : 1 })}>
+      {props.icon}
+      <Text numberOfLines={1} style={{ flexShrink: 1, color: props.warn ? c.warning : c.text2, fontSize: type.small, fontWeight: "600" }}>
+        {props.words}
+      </Text>
+      <ChevronDown size={14} color={c.text3} />
+    </Pressable>
+  );
+}
 
 function RiseHead(props: { words: string }) {
   const { c } = useTheme();
@@ -94,8 +116,9 @@ function RiseRow(props: { title: string; note?: string; code?: boolean; icon?: R
  * [commands]: the `/` commands this chat offers a phone. [others]: the
  * threads a message can refer to. Send queues behind a running turn; Stop is
  * always there while one runs. [onBegin] hears a send before its pictures go.
+ * With [where], `@` tags a repo of the project, as the desktop's idea box does.
  */
-export function Composer(props: { thread: string; working: boolean; away: boolean; commands: string[]; others: PhoneThread[]; fresh?: boolean; /** Words and pictures alone: a teammate's chat takes no research or diagram mode. */ bare?: boolean; placeholder?: string; tuning?: Tuning; onTune?: (pick: TunePick) => void; where?: Where; /** Only where there is more than one computer to pick from. */ computers?: OnComputer; /** The computer a thread that is under way runs on, where it is known. */ on?: PhoneEnvironment; /** Why nothing can be sent now, said over the box; the draft stays. */ blocked?: string; onPhoto: (data: string) => Promise<string | null>; onBegin?: (text: string, photos: number) => void; onSend: (reply: Reply) => Promise<boolean>; onStop: () => void }) {
+export function Composer(props: { thread: string; working: boolean; away: boolean; commands: string[]; others: PhoneThread[]; fresh?: boolean; /** Words and pictures alone: a teammate's chat takes no research or diagram mode. */ bare?: boolean; placeholder?: string; tuning?: Tuning; onTune?: (pick: TunePick) => void; where?: Where; /** Only where there is more than one computer to pick from. */ computers?: OnComputer; /** The computer a thread that is under way runs on, where it is known. */ on?: PhoneEnvironment; /** Why nothing can be sent now, said over the box; the draft stays. */ blocked?: string; onPhoto: (data: string) => Promise<string | null>; onBegin?: (text: string, photos: number, repos: number) => void; onSend: (reply: Reply) => Promise<boolean>; onStop: () => void }) {
   const { c } = useTheme();
   const { thread } = props;
   const [draft, setDraft] = useState<Draft>(() => drafts.get(thread) ?? EMPTY);
@@ -107,11 +130,14 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
   const { ask } = useSession();
   const tuning = props.tuning;
   const { where } = props;
-  const [place, setPlace] = useState<"project" | "computer" | null>(null);
+  const [place, setPlace] = useState<"project" | "computer" | "repos" | "checkout" | null>(null);
   const { computers } = props;
   const on = computers?.on ?? props.on;
   const noPhotos = on && !on.photos && on.id !== LOCAL ? on.name : null;
   const here = where?.projects.find((one) => one.id === where.picked);
+  const repos = here?.repos ?? [];
+  // Those of another project stay in the draft, unsent, for when it is picked again.
+  const tagged = repos.filter((one) => draft.repos.includes(one.id));
   const running = tuning?.agents.find((one) => one.id === tuning.agent);
   const pill = !tuning ? null : (tuningWords(tuning) ?? t.agentDefaultShort);
   const room = MAX_PHOTOS - draft.photos.length;
@@ -128,7 +154,8 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
   const offered = useMemo(() => (slash === null ? [] : props.commands.filter((name) => name.toLowerCase().includes(slash)).slice(0, 40)), [slash, props.commands]);
   const full = draft.refs.length >= MAX_REFS;
   const found = useMemo(() => (mention === null ? [] : props.others.filter((one) => !draft.refs.includes(one.id) && (one.title || t.untitled).toLowerCase().includes(mention)).slice(0, 8)), [mention, props.others, draft.refs]);
-  const rising = place !== null || plus || offered.length > 0 || found.length > 0;
+  const taggable = mention === null ? [] : repos.filter((one) => !tagged.includes(one) && one.name.toLowerCase().includes(mention));
+  const rising = place !== null || plus || offered.length > 0 || found.length > 0 || taggable.length > 0;
   const command = commandOf(draft.text);
   // The computer refuses a command this chat does not offer, so the box says so first.
   const unknown = command !== null && !props.commands.some((name) => name.toLowerCase() === command);
@@ -140,7 +167,7 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
     if (off) return;
     setBusy(true);
     setNote(null);
-    props.onBegin?.(said, draft.photos.length);
+    props.onBegin?.(said, draft.photos.length, tagged.length);
     // Pictures go first; with one missing, nothing is sent and the draft stays.
     const photos: string[] = [];
     for (const photo of draft.photos) {
@@ -152,7 +179,7 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
       }
       photos.push(id);
     }
-    const reply: Reply = { text: said, ...(draft.research ? { research: true as const } : {}), ...(draft.diagram ? { diagram: true as const } : {}), ...(draft.refs.length > 0 ? { refs: draft.refs } : {}), ...(photos.length > 0 ? { photos } : {}) };
+    const reply: Reply = { text: said, ...(draft.research ? { research: true as const } : {}), ...(draft.diagram ? { diagram: true as const } : {}), ...(draft.refs.length > 0 ? { refs: draft.refs } : {}), ...(tagged.length > 0 ? { repos: tagged.map((one) => one.id) } : {}), ...(photos.length > 0 ? { photos } : {}) };
     if (await props.onSend(reply)) {
       // A started thread takes this box off the screen before its state can settle, so what it kept goes here.
       drafts.delete(thread);
@@ -161,6 +188,15 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
     setBusy(false);
   };
   const refer = (id: string) => change({ text: draft.text.replace(/(^|\s)@\S*$/, "$1"), refs: [...draft.refs, id] });
+  const untag = (id: string) => change({ repos: draft.repos.filter((one) => one !== id) });
+  /** Tags [repo] and completes the `@` word being typed to its name. */
+  const tag = (repo: { id: string; name: string }) => change({ text: draft.text.replace(/(^|\s)@\S*$/, (_, before: string) => `${before}@${repo.name} `), repos: [...draft.repos, repo.id] });
+  /** Taking a repo's `@name` out of the words takes its tag off too. */
+  const typed = (text: string) => {
+    const dropped = tagged.filter((one) => says(draft.text, one.name) && !says(text, one.name)).map((one) => one.id);
+    change({ text, ...(dropped.length > 0 ? { repos: draft.repos.filter((one) => !dropped.includes(one)) } : {}) });
+  };
+  const toggle = (what: NonNullable<typeof place>) => (setPlus(false), setTune(false), setPlace((was) => (was === what ? null : what)));
   const titleOf = (id: string) => props.others.find((one) => one.id === id)?.title || t.untitled;
   const round = { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" } as const;
 
@@ -183,9 +219,20 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
             <RiseRow key={one.id} title={one.name || t.noProject} icon={<ProjectTile project={one} size={22} />} on={one.id === where.picked} onPress={() => (where.onPick(one.id), setPlace(null))} />
           ))}
           {where.onNew ? <RiseRow title={t.newProjectMore} icon={<View style={{ width: 22, alignItems: "center" }}><FolderPlus size={18} color={c.text2} /></View>} onPress={() => (setPlace(null), where.onNew!())} /> : null}
-          {here?.repos?.length ? <RiseHead words={t.newThreadHow} /> : null}
-          {here?.repos?.length ? <RiseRow title={t.agentPicks} note={t.agentPicksNote} on={!where.local} onPress={() => where.onLocal(false)} /> : null}
-          {here?.repos?.length ? <RiseRow title={t.inPlace} note={t.inPlaceNote} on={where.local} onPress={() => where.onLocal(true)} /> : null}
+        </Rise>
+      ) : place === "repos" ? (
+        <Rise>
+          <RiseHead words={t.reposPick} />
+          {repos.map((one) => {
+            const on = tagged.includes(one);
+            return <RiseRow key={one.id} title={one.name} icon={on ? <Check size={17} color={c.accent} /> : <Folder size={17} color={c.text2} />} on={on} off={!on && tagged.length >= MAX_REPOS} onPress={() => (on ? untag(one.id) : change({ repos: [...draft.repos, one.id] }))} />;
+          })}
+        </Rise>
+      ) : place === "checkout" && where ? (
+        <Rise>
+          <RiseHead words={t.newThreadHow} />
+          <RiseRow title={t.worktree} note={t.worktreeNote} on={!where.local} onPress={() => (where.onLocal(false), setPlace(null))} />
+          <RiseRow title={t.inPlace} note={t.inPlaceNote} on={where.local} onPress={() => (where.onLocal(true), setPlace(null))} />
         </Rise>
       ) : null}
       {plus ? (
@@ -209,6 +256,16 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
         ) : (
           <Text style={{ color: c.warning, fontSize: type.small, paddingHorizontal: space.sm }}>{props.fresh ? t.noSlash : props.commands.length > 0 ? t.noSuchCommand : t.noCommands}</Text>
         )
+      ) : mention !== null && where ? (
+        taggable.length > 0 && tagged.length < MAX_REPOS ? (
+          <Rise>
+            {taggable.map((one) => (
+              <RiseRow key={one.id} title={one.name} icon={<Folder size={17} color={c.text2} />} onPress={() => tag(one)} />
+            ))}
+          </Rise>
+        ) : repos.length === 0 || tagged.some((one) => one.name.toLowerCase() === mention) ? null : (
+          <Text style={{ color: c.text3, fontSize: type.small, paddingHorizontal: space.sm }}>{tagged.length >= MAX_REPOS ? t.reposFull : t.noRepoToTag}</Text>
+        )
       ) : mention !== null ? (
         full ? (
           <Text style={{ color: c.warning, fontSize: type.small, paddingHorizontal: space.sm }}>{t.refsFull}</Text>
@@ -229,10 +286,13 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
       {tune && tuning ? <ModelSheet tuning={tuning} onPick={(pick) => props.onTune?.(pick)} onClose={() => setTune(false)} /> : null}
 
       <View style={{ backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderStrong, borderRadius: radius.xl + 8, paddingHorizontal: space.md, paddingTop: space.sm, paddingBottom: space.sm + 1, gap: space.sm }}>
-        {draft.research || draft.diagram || draft.refs.length > 0 ? (
+        {draft.research || draft.diagram || draft.refs.length > 0 || tagged.length > 0 ? (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.md, paddingTop: space.sm, paddingHorizontal: space.sm }}>
             {draft.research ? <Chip label={t.researchMode} icon={<Search size={12} color={c.text2} />} onRemove={() => change({ research: false })} /> : null}
             {draft.diagram ? <Chip label={t.diagramMode} icon={<GitFork size={12} color={c.text2} />} onRemove={() => change({ diagram: false })} /> : null}
+            {tagged.map((one) => (
+              <Chip key={one.id} label={one.name} icon={<Folder size={12} color={c.text2} />} onRemove={() => untag(one.id)} />
+            ))}
             {draft.refs.map((id) => (
               <Chip key={id} label={titleOf(id)} icon={<AtSign size={12} color={c.text2} />} onRemove={() => change({ refs: draft.refs.filter((one) => one !== id) })} />
             ))}
@@ -250,19 +310,17 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
             ))}
           </ScrollView>
         ) : null}
-        {/* On a line of its own: the row under the words has no room for a third pill on a small phone. */}
-        {computers ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={`${t.envPick}: ${computers.on?.name ?? t.envGone}`} accessibilityState={{ expanded: place === "computer" }} hitSlop={6} onPress={() => (setPlus(false), setTune(false), setPlace((was) => (was === "computer" ? null : "computer")))} style={({ pressed }) => ({ alignSelf: "flex-start", maxWidth: "100%", height: 32, flexDirection: "row", alignItems: "center", gap: space.md, marginTop: space.sm, paddingHorizontal: space.lg, borderRadius: 16, backgroundColor: place === "computer" ? c.raised : c.accentSubtle, opacity: pressed ? 0.6 : 1 })}>
-            <Monitor size={14} color={computers.on?.ready ? c.text2 : c.warning} />
-            <Text numberOfLines={1} style={{ flexShrink: 1, color: computers.on?.ready ? c.text2 : c.warning, fontSize: type.small, fontWeight: "600" }}>
-              {computers.on?.name ?? t.envGone}
-            </Text>
-            <ChevronDown size={14} color={c.text3} />
-          </Pressable>
+        {/* On lines of their own: the row under the words has no room for a third pill on a small phone. */}
+        {computers || repos.length > 0 ? (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.md, marginTop: space.sm }}>
+            {computers ? <Pill label={`${t.envPick}: ${computers.on?.name ?? t.envGone}`} words={computers.on?.name ?? t.envGone} icon={<Monitor size={14} color={computers.on?.ready ? c.text2 : c.warning} />} warn={!computers.on?.ready} open={place === "computer"} onPress={() => toggle("computer")} /> : null}
+            {repos.length > 0 ? <Pill label={tagged.length > 0 ? t.reposAdd : t.reposPick} words={tagged.length > 0 ? t.reposAdd : t.reposPick} icon={<AtSign size={14} color={c.text2} />} open={place === "repos"} onPress={() => toggle("repos")} /> : null}
+            {where && tagged.length > 0 ? <Pill label={`${t.newThreadHow}: ${where.local ? t.inPlace : t.worktree}`} words={where.local ? t.inPlace : t.worktree} icon={where.local ? <Folder size={14} color={c.text2} /> : <GitBranch size={14} color={c.text2} />} open={place === "checkout"} onPress={() => toggle("checkout")} /> : null}
+          </View>
         ) : null}
         <GrowingInput
           value={draft.text}
-          onChangeText={(text) => (change({ text }), setPlus(false), setTune(false), setPlace(null))}
+          onChangeText={(text) => (typed(text), setPlus(false), setTune(false), setPlace(null))}
           editable={!props.away}
           placeholder={props.placeholder ?? (props.working ? t.replyQueue : t.reply)}
           accessibilityLabel={t.reply}
@@ -272,7 +330,7 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
             <Plus size={18} color={c.text2} style={{ transform: [{ rotate: plus ? "45deg" : "0deg" }] }} />
           </Pressable>
           {where && here ? (
-            <Pressable accessibilityRole="button" accessibilityLabel={t.newThreadWhere} accessibilityState={{ expanded: place === "project" }} hitSlop={6} onPress={() => (setPlus(false), setTune(false), setPlace((was) => (was === "project" ? null : "project")))} style={({ pressed }) => ({ flexShrink: 1, height: 36, flexDirection: "row", alignItems: "center", gap: space.md, paddingLeft: space.md, paddingRight: space.lg, borderRadius: 18, borderWidth: 1, borderColor: c.border, backgroundColor: place === "project" ? c.raised : "transparent", opacity: pressed ? 0.6 : 1 })}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t.newThreadWhere} accessibilityState={{ expanded: place === "project" }} hitSlop={6} onPress={() => toggle("project")} style={({ pressed }) => ({ flexShrink: 1, height: 36, flexDirection: "row", alignItems: "center", gap: space.md, paddingLeft: space.md, paddingRight: space.lg, borderRadius: 18, borderWidth: 1, borderColor: c.border, backgroundColor: place === "project" ? c.raised : "transparent", opacity: pressed ? 0.6 : 1 })}>
               <ProjectTile project={here} size={20} />
               <Text numberOfLines={1} style={{ flexShrink: 1, color: c.text2, fontSize: type.small, fontWeight: "600" }}>
                 {here.name || t.noProject}

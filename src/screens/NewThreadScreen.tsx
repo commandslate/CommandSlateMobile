@@ -29,21 +29,19 @@ export function NewThreadScreen(props: { project?: string; /** The computer whos
   const begun = useRef<Begun | null>(null);
   const away = offline || !engine;
 
-  // It starts on no repo, as on the desktop, and its agent adds the ones the work needs; only in place are they named here.
-  const repos = (project?.repos ?? []).map((one) => one.id);
-  const inPlace = local && repos.length > 0;
-  const onBegin = (text: string, photos: number) => {
+  // It works on the repos it is tagged with; with none, as on the desktop, its agent adds the ones the work needs.
+  const onBegin = (text: string, photos: number, repos: number) => {
     Keyboard.dismiss();
     setRefused(null);
-    begun.current = { text, at: Date.now(), photos, finding: !inPlace && repos.length > 0 };
+    begun.current = { text, at: Date.now(), photos, worktrees: local ? 0 : repos, finding: repos === 0 && !!project?.repos?.length };
     setSent({ begun: begun.current, stage: photos > 0 ? "photos" : "thread" });
   };
 
-  const go = async (reply: { text: string; research?: true; diagram?: true; photos?: string[] }): Promise<boolean> => {
+  const go = async (reply: { text: string; research?: true; diagram?: true; repos?: string[]; photos?: string[] }): Promise<boolean> => {
     if (!project || runs.blocked) return (setSent(null), false);
     setSent((was) => was && { ...was, stage: "thread" });
     try {
-      const thread = await start(project.id, { ...reply, ...runs.tuned, ...(runs.environment ? { environment: runs.environment } : {}), ...(inPlace ? { repos, local: true as const } : {}) });
+      const thread = await start(project.id, { ...reply, ...runs.tuned, ...(runs.environment ? { environment: runs.environment } : {}), ...(local && reply.repos ? { local: true as const } : {}) });
       if (begun.current) begin(thread, begun.current);
       props.onStarted(thread);
       return true;

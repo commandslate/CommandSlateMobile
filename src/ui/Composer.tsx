@@ -52,7 +52,7 @@ function Chip(props: { label: string; icon?: ReactNode; onRemove: () => void }) 
 /** What the box's model pill shows and offers. [agent] undefined leaves the pick to the computer. */
 /** The computer a new thread runs on. [on] is undefined when the one picked is no longer listed. */
 export type OnComputer = { all: PhoneEnvironment[]; on?: PhoneEnvironment; onPick: (id: string) => void };
-/** Where a new thread works: its project, and in worktrees or the checkouts themselves. */
+/** Where a new thread works: its project, and on the repos its agent picks or, [local], in every checkout itself. */
 export type Where = { projects: PhoneProject[]; picked?: string; local: boolean; onPick: (project: string) => void; onLocal: (local: boolean) => void; /** Absent where the computer makes no project from a phone. */ onNew?: () => void };
 export type { Tuning, TunePick } from "./ModelSheet";
 
@@ -184,7 +184,7 @@ export function Composer(props: { thread: string; working: boolean; away: boolea
           ))}
           {where.onNew ? <RiseRow title={t.newProjectMore} icon={<View style={{ width: 22, alignItems: "center" }}><FolderPlus size={18} color={c.text2} /></View>} onPress={() => (setPlace(null), where.onNew!())} /> : null}
           {here?.repos?.length ? <RiseHead words={t.newThreadHow} /> : null}
-          {here?.repos?.length ? <RiseRow title={t.worktree} note={t.worktreeNote} on={!where.local} onPress={() => where.onLocal(false)} /> : null}
+          {here?.repos?.length ? <RiseRow title={t.agentPicks} note={t.agentPicksNote} on={!where.local} onPress={() => where.onLocal(false)} /> : null}
           {here?.repos?.length ? <RiseRow title={t.inPlace} note={t.inPlaceNote} on={where.local} onPress={() => where.onLocal(true)} /> : null}
         </Rise>
       ) : null}

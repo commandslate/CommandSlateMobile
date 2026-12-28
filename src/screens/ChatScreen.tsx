@@ -152,6 +152,8 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
   }, [spoken, thread]);
   const about = session.threads?.find((one) => one.id === thread);
   const away = session.offline || !session.engine;
+  // In its first turn, on no repo yet: its agent is finding where the work belongs.
+  const finding = !!about?.row && !about.row.repo && !!chat && !chat.more && chat.messages.filter((one) => one.kind === "user").length === 1 && !!session.projects.find((one) => one.name === about.space)?.repos?.length;
   // While it moves it leaves this list before its new id is heard, which is no reason to call it closed.
   const [left, setLeft] = useState<Moving | null>(null);
   if (about && left !== (about.moving ?? null)) setLeft(about.moving ?? null);
@@ -379,7 +381,7 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
           </Pressable>
         ) : null}
         </Animated.View>
-        {chat && !session.gone && moving?.state !== "moving" ? <LiveStrip chat={chat} asks={!!approval || !!chat.question} since={asked?.at} fetchShown={fetchShown} /> : null}
+        {chat && !session.gone && moving?.state !== "moving" ? <LiveStrip chat={chat} finding={finding} asks={!!approval || !!chat.question} since={asked?.at} fetchShown={fetchShown} /> : null}
         {moving ? <MoveBar moving={moving} away={away} onCancel={() => void ask({ verb: "moveCancel", thread })} onAgain={() => setPanel("move")} /> : null}
         <RunBar thread={props.thread} working={chat?.working ?? false} steps={chat?.messages.length ?? 0} />
         {chat?.goal && chat.goal.status !== "complete" ? <GoalBar goal={chat.goal} /> : null}

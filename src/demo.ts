@@ -259,16 +259,22 @@ export function demoLink(): Link {
     async act(asked: Act) {
       if (asked.verb === "start") {
         const id = `n${++seq}`;
-        // As a computer does: a while for its worktrees, then for its agent.
-        await new Promise((done) => setTimeout(done, 1_800));
-        const space = PROJECTS.find((one) => one.id === asked.project)?.name ?? "";
+        // As a computer does: a while to make it, then for its agent, which then finds its repo.
+        await new Promise((done) => setTimeout(done, 900));
+        const project = PROJECTS.find((one) => one.id === asked.project);
+        const space = project?.name ?? "";
+        const repo = project?.repos?.[0]?.name;
         const on = ENVIRONMENTS.find((one) => one.id === asked.environment);
-        threads.unshift({ id, title: asked.text.split("\n", 1)[0]!.slice(0, 80), space, ...(on ? { computer: on.name } : {}), working: true, at: new Date().toISOString() });
+        threads.unshift({ id, title: asked.text.split("\n", 1)[0]!.slice(0, 80), space, ...(on ? { computer: on.name } : {}), working: true, at: new Date().toISOString(), row: asked.local && repo ? { repo } : {} });
         chats.set(id, { threadId: id, working: false, more: false, messages: [] });
         setTimeout(() => {
           chats.set(id, { threadId: id, working: true, more: false, messages: [say("user", asked.text, { at: Date.now() })] });
           publish(id);
-          settle(id, "These are sample threads, so nothing ran. On a paired computer an agent would start on this now.");
+          setTimeout(() => {
+            if (repo && threads.some((one) => one.id === id)) Object.assign(row(id), { row: { repo } });
+            publish(id);
+            settle(id, "These are sample threads, so nothing ran. On a paired computer an agent would start on this now.");
+          }, 2_500);
         }, 1_800);
         publish();
         return { thread: id };

@@ -175,6 +175,38 @@ export function demoLink(): Link {
       if (chat) one.tell({ event: "chat", data: { type: "threadChat", ...chat } });
     }
   };
+  const nowOn = (id: string) => ENVIRONMENTS.find((one) => one.name === row(id).computer)?.id ?? "local";
+  /** What the card that is up does with its yes or no. */
+  let onConfirm: ((yes: boolean) => void) | null = null;
+  const tellConfirm = (data: Extract<News, { event: "confirm" }>["data"]) => listeners.forEach((one) => one.tell({ event: "confirm", data }));
+  /** Takes [id] to [on]: a push to say yes to, the way there, then its new id. The first try at the build server fails. */
+  let refusedOnce = false;
+  const takeAlong = (id: string, on: PhoneEnvironment) => {
+    const at = (moving: PhoneThread["moving"]) => (Object.assign(row(id), { moving }), publish(id));
+    const chat = chats.get(id)!;
+    chats.set(id, { ...chat, working: false, watching: undefined, subAgents: chat.subAgents?.map((one) => (one.status === "running" ? { ...one, status: "aborted" } : one)), workflowRuns: undefined, backgroundWork: undefined, approvals: undefined, question: undefined });
+    Object.assign(row(id), { working: false, waiting: undefined, watching: undefined });
+    at({ to: on.name, state: "moving" });
+    setTimeout(() => {
+      onConfirm = (yes) => {
+        if (!yes) return at({ to: on.name, state: "failed", why: "You said no to the push. The thread is where it was." });
+        setTimeout(() => {
+          if (!threads.some((one) => one.id === id)) return;
+          if (on.id === "build" && !refusedOnce) {
+            refusedOnce = true;
+            return at({ to: on.name, state: "failed", why: "The branch is pushed, but Build server could not fetch it: it is not signed in to GitHub." });
+          }
+          const to = `${id}-${on.id}`;
+          threads.splice(threads.indexOf(row(id)), 1, { ...row(id), id: to, moving: undefined, computer: on.id === "local" ? undefined : on.name });
+          chats.set(to, { ...chats.get(id)!, threadId: to, messages: [...chats.get(id)!.messages, say("assistant", `This thread is on ${on.name} now.`, { at: Date.now() })] });
+          chats.delete(id);
+          listeners.forEach((one) => one.tell({ event: "moved", data: { from: id, to } }));
+          publish();
+        }, 2_500);
+      };
+      tellConfirm({ id: `mv-${id}`, kind: "push", by: "CommandSlate", title: `Push ${row(id).row?.branch ?? "the branch"} to move this thread`, detail: [`${row(id).row?.repo ?? "repo"}  ${row(id).row?.branch ?? "main"}`, "1 commit, 3 files"] });
+    }, 900);
+  };
   const row = (id: string) => threads.find((t) => t.id === id)!;
   const settle = (id: string, words: string) => {
     setTimeout(() => {
@@ -246,6 +278,27 @@ export function demoLink(): Link {
         threads.splice(threads.findIndex((t) => t.id === asked.thread), 1);
         chats.delete(asked.thread);
         publish();
+        return {};
+      }
+      if (asked.verb === "movePlan") {
+        const one = row(asked.thread);
+        const from = nowOn(one.id);
+        const base = { from: ENVIRONMENTS.find((on) => on.id === from)!.name, running: one.working, subs: one.id === "t3" ? 2 : 0 };
+        if (!one.row?.repo) return { move: { ...base, repos: [], targets: [], why: "This thread has no repo, so there is nothing another computer could pick up." } };
+        return { move: { ...base, repos: [{ name: one.row.repo, uncommitted: one.row.ci === "passed" ? 0 : 3 }], targets: ENVIRONMENTS.filter((on) => on.id !== from).map((on) => ({ id: on.id, name: on.name, ok: on.ready, ...(on.ready ? {} : { why: "It is off or out of reach." }) })) } };
+      }
+      if (asked.verb === "moveThread") {
+        const on = ENVIRONMENTS.find((one) => one.id === asked.environment)!;
+        if (asked.when !== "wait") return (takeAlong(asked.thread, on), {});
+        Object.assign(row(asked.thread), { moving: { to: on.name, state: "waiting" } });
+        publish(asked.thread);
+        // Its turn ends in a while; by then the wait may have been called off.
+        setTimeout(() => threads.find((one) => one.id === asked.thread)?.moving?.state === "waiting" && takeAlong(asked.thread, on), 8_000);
+        return {};
+      }
+      if (asked.verb === "moveCancel") {
+        Object.assign(row(asked.thread), { moving: undefined });
+        publish(asked.thread);
         return {};
       }
       if (asked.verb === "prs") return { prs: [{ name: "billing-api", branch: "chore/payments-sdk-9", note: "none", requests: [{ number: 212, title: "Move to payments SDK 9", url: "https://github.com/example/billing-api/pull/212", state: "open", draft: false, mergeRequest: false, author: "kieran", into: "main", review: "reviewRequired", checks: "failed" }] }, { name: "storefront-web", branch: "chore/payments-sdk-9", note: "unpushed", requests: [] }] };
@@ -324,7 +377,9 @@ export function demoLink(): Link {
       if (asked.verb === "runs") return { runs: asked.thread === "t3" ? [{ id: "run1", title: "billing-api:dev", at: "localhost:5173", byAgent: true }] : [] };
       if (asked.verb === "preview") return { preview: "https://example.com/" };
       if (asked.verb === "confirm") {
-        for (const one of listeners) one.tell({ event: "confirm", data: null });
+        tellConfirm(null);
+        onConfirm?.(asked.approve);
+        onConfirm = null;
         return {};
       }
       if (asked.verb === "shown")

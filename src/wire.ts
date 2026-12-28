@@ -31,7 +31,14 @@ export type PhoneThread = {
   computer?: string;
   /** What its agent left running after its turn; the thread counts as working for it. */
   watching?: Watching;
+  /** It goes to another computer, waits to, or stopped part way. */
+  moving?: Moving;
 };
+
+/** [to]: the other computer's name. */
+export type Moving = { to: string; state: "waiting" | "moving" | "failed"; why?: string };
+/** What moving a thread would take along, and where it can go. [why] at the top: nowhere at all. */
+export type MovePlan = { from: string; running: boolean; subs: number; repos: { name: string; uncommitted: number }[]; targets: { id: string; name: string; ok: boolean; why?: string }[]; why?: string };
 
 /** Work that runs on between turns: how much of it, how much of that is agents, the first one's name, and since when. */
 export type Watching = { count: number; agents?: number; label: string; since: number };
@@ -226,6 +233,8 @@ export type News =
   | { event: "agents"; data: PhoneAgent[] }
   | { event: "environments"; data: PhoneEnvironment[] }
   | { event: "chat"; data: ChatUpdate }
+  /** A thread went to another computer, and has another id there. */
+  | { event: "moved"; data: { from: string; to: string } }
   | { event: "gone"; data: { thread: string } }
   | { event: "revoked"; data: Record<string, never> };
 
@@ -246,6 +255,10 @@ export type Act =
   | { verb: "tune"; thread: string; agent?: string; model?: string; effort?: string; boost?: boolean }
   | { verb: "rename"; thread: string; title: string }
   | { verb: "archive"; thread: string }
+  | { verb: "movePlan"; thread: string }
+  /** [environment] may be `LOCAL`; [when] is said only of a thread that runs. */
+  | { verb: "moveThread"; thread: string; environment: string; when?: "stop" | "wait" }
+  | { verb: "moveCancel"; thread: string }
   | { verb: "changes"; thread: string }
   | { verb: "shown"; thread: string; message: string }
   | { verb: "files"; thread: string; repo: string; path?: string }
@@ -343,6 +356,6 @@ export type Mate = { waiting?: number; effort?: string; project?: string; face?:
 export type Archived = { id: string; title: string; space: string; at: string };
 export type Hit = { thread: string; title: string; space: string; mine: boolean; at: number; text: string; start: number; end: number };
 export type Usage = { agent: string; name: string; known: boolean; percent?: number; window?: string; reset?: string; windows: { label: string; percent: number; reset?: string }[] };
-export type Done = { home?: MateHomeData; memory?: { text: string; canUndo: boolean }; accounts?: Accounts[]; stash?: Stashed[]; form?: { roles: string[]; mate?: { threadStart?: "propose" | "auto" | "never"; mayDo?: string; style?: string; name: string; role?: string; job: string; hue: number; agent: string; face: Record<string, string | number> } }; groups?: Group[]; insights?: Insights; team?: Mate[]; mate?: MateChat; archived?: Archived[]; hits?: Hit[]; more?: boolean; usage?: Usage[]; prefs?: { space?: SpacePrefs }; opened?: string; prs?: Requests[]; sides?: SideChat[]; terms?: Term[]; term?: { text: string; running: boolean }; checks?: Checks[]; folder?: { entries: FileEntry[]; cut: boolean }; file?: PhoneFile; saved?: { ok: true; version: string } | { ok: false; why: string }; git?: GitRepo[]; gitDone?: { ok: boolean; message: string }; runs?: PhoneRun[]; preview?: string; shown?: Shown; page?: ChatUpdate; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
+export type Done = { move?: MovePlan; home?: MateHomeData; memory?: { text: string; canUndo: boolean }; accounts?: Accounts[]; stash?: Stashed[]; form?: { roles: string[]; mate?: { threadStart?: "propose" | "auto" | "never"; mayDo?: string; style?: string; name: string; role?: string; job: string; hue: number; agent: string; face: Record<string, string | number> } }; groups?: Group[]; insights?: Insights; team?: Mate[]; mate?: MateChat; archived?: Archived[]; hits?: Hit[]; more?: boolean; usage?: Usage[]; prefs?: { space?: SpacePrefs }; opened?: string; prs?: Requests[]; sides?: SideChat[]; terms?: Term[]; term?: { text: string; running: boolean }; checks?: Checks[]; folder?: { entries: FileEntry[]; cut: boolean }; file?: PhoneFile; saved?: { ok: true; version: string } | { ok: false; why: string }; git?: GitRepo[]; gitDone?: { ok: boolean; message: string }; runs?: PhoneRun[]; preview?: string; shown?: Shown; page?: ChatUpdate; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
 
 export type Answer = { dismissed: true } | { selected: string[]; freeText?: string };

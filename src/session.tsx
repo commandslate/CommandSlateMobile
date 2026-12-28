@@ -8,6 +8,7 @@ import { AppState } from "react-native";
 import { alertsWanted, clearAlerts, listenOffScreen, newsOf, raise, wantAlerts } from "./alerts";
 import { applyUpdate, prependPage } from "./chatSync";
 import { NotDone } from "./client";
+import { carry } from "./kept";
 import type { Link } from "./link";
 import { STANDARD_ROWS, type Rows } from "./wire";
 import type { Act, Chat, Confirm, Done, PhoneAgent, PhoneEnvironment, PhoneProject, PhoneThread, Start } from "./wire";
@@ -29,6 +30,8 @@ export type Session = {
   confirm: Confirm | null;
   /** The open thread is not one this phone can open. */
   gone: boolean;
+  /** Each thread that went to another computer while the app was open, and its id there. */
+  moved: ReadonlyMap<string, string>;
   offline: boolean;
   /** False while CommandSlate restarts on the computer. */
   engine: boolean;
@@ -44,12 +47,28 @@ export type Session = {
   start: (project: string, what: Start) => Promise<string>;
 };
 
+/** [threads] with [from] as the [to] it has become; the computer's own next list says the rest. */
+function renamed(threads: PhoneThread[], from: string, to: string): PhoneThread[] {
+  if (threads.some((one) => one.id === to)) return threads.filter((one) => one.id !== from);
+  return threads.map((one) => (one.id === from ? { ...one, id: to, computer: one.moving?.to ?? one.computer, moving: undefined } : one.parent === from ? { ...one, parent: to } : one));
+}
+
 const Context = createContext<Session | null>(null);
 
 export function useSession(): Session {
   const session = useContext(Context);
   if (!session) throw new Error("no session");
   return session;
+}
+
+/** The id [thread] has now, wherever it has moved to since. */
+export function useMoved(thread: string): string {
+  const { moved } = useSession();
+  const past = new Set<string>();
+  let now = thread;
+  // One moved there and back may come home to an id it had.
+  while (moved.has(now) && !past.has(now)) (past.add(now), (now = moved.get(now)!));
+  return now;
 }
 
 export function SessionProvider(props: { link: Link; onShut: (why: "revoked" | "unpaired") => void; children: ReactNode }) {
@@ -65,6 +84,7 @@ export function SessionProvider(props: { link: Link; onShut: (why: "revoked" | "
   const [gone, setGone] = useState(false);
   const [offline, setOffline] = useState(false);
   const [engine, setEngine] = useState(true);
+  const [moved, setMoved] = useState<ReadonlyMap<string, string>>(new Map());
   const [again, setAgain] = useState(0);
   const shut = useRef(props.onShut);
   shut.current = props.onShut;
@@ -124,7 +144,12 @@ export function SessionProvider(props: { link: Link; onShut: (why: "revoked" | "
           else if (news.event === "environments") setEnvironments(news.data);
           else if (news.event === "confirm") setConfirm(news.data);
           else if (news.event === "rows") setRows(news.data);
-          else if (news.event === "gone") setGone(true);
+          else if (news.event === "moved") {
+            carry(news.data.from, news.data.to);
+            // Its row is the new one's at once, whichever list comes first.
+            if (listed.current) heardThreads(renamed(listed.current, news.data.from, news.data.to));
+            setMoved((was) => new Map(was).set(news.data.from, news.data.to));
+          } else if (news.event === "gone") setGone(true);
           // An event a newer computer sends and this app does not know is passed over.
           else if (news.event === "chat") {
             const next = applyUpdate(held.current, news.data);
@@ -165,6 +190,6 @@ export function SessionProvider(props: { link: Link; onShut: (why: "revoked" | "
     [link],
   );
 
-  const session = useMemo<Session>(() => ({ demo: link.demo, threads, projects, agents, environments, rows, confirm, chat, gone, offline, engine, alerts, setAlerts, look, ask, start }), [link, threads, projects, agents, environments, rows, confirm, chat, gone, offline, engine, alerts, setAlerts, look, ask, start]);
+  const session = useMemo<Session>(() => ({ demo: link.demo, threads, projects, agents, environments, rows, confirm, chat, gone, moved, offline, engine, alerts, setAlerts, look, ask, start }), [link, threads, projects, agents, environments, rows, confirm, chat, gone, moved, offline, engine, alerts, setAlerts, look, ask, start]);
   return <Context.Provider value={session}>{props.children}</Context.Provider>;
 }

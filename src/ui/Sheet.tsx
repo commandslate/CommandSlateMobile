@@ -2,7 +2,7 @@
 // foot of the screen over a dimmed page, wears a grab handle, and goes when
 // it is dragged down, when the page behind is tapped, or on Back.
 import { X } from "lucide-react-native";
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode } from "react";
 import { Animated, Easing, Keyboard, Modal, PanResponder, Platform, Pressable, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -11,6 +11,21 @@ import { tap } from "../touch";
 import { words as t } from "../words";
 
 const CORNER = 26;
+
+// The sheets that are up, the last one on top. A card that must be seen at
+// once (`held`) is no part of it: it is drawn by the sheet on top, inside
+// that one's own window, since iOS shows nothing over a window from beside it.
+let up: readonly symbol[] = [];
+const heard = new Set<() => void>();
+const setUp = (next: readonly symbol[]) => ((up = next), heard.forEach((tell) => tell()));
+const useUp = () => useSyncExternalStore((tell) => (heard.add(tell), () => void heard.delete(tell)), () => up);
+/** The card that comes up over whatever is open. */
+export const OverSheets = createContext<ReactNode>(null);
+/** The card, for a screen with no sheet on it. */
+export function OverScreen() {
+  const over = useContext(OverSheets);
+  return useUp().length === 0 ? over : null;
+}
 
 export function Sheet(props: {
   onClose: () => void;
@@ -52,6 +67,14 @@ export function Sheet(props: {
     return () => (up.remove(), down.remove());
   }, [bottom]);
   const { onClose, held } = props;
+  const [me] = useState(() => Symbol());
+  const over = useContext(OverSheets);
+  const topmost = useUp().at(-1) === me;
+  useEffect(() => {
+    if (held) return;
+    setUp([...up, me]);
+    return () => setUp(up.filter((one) => one !== me));
+  }, [held, me]);
 
   useEffect(() => {
     Animated.timing(shown, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
@@ -134,6 +157,7 @@ export function Sheet(props: {
           <View style={{ flexShrink: 1, ...(props.tall ? { flex: 1 } : {}), ...(props.flush ? {} : { paddingHorizontal: space.xl, paddingTop: space.md }), paddingBottom: props.tall && props.flush ? foot : Math.max(foot, space.xl) }}>{props.children}</View>
         </Animated.View>
       </View>
+      {topmost ? over : null}
     </Modal>
   );
 }
@@ -145,17 +169,17 @@ export function SheetGroup(props: { children: ReactNode }) {
 }
 
 /** One thing to do: its icon on a tile, its name, and a word of what it does. */
-export function SheetRow(props: { icon: ReactNode; label: string; detail?: string; danger?: boolean; first?: boolean; end?: ReactNode; onPress: () => void }) {
+export function SheetRow(props: { icon: ReactNode; label: string; detail?: string; danger?: boolean; first?: boolean; /** Listed, but not to be picked: its detail says why, whole. */ off?: boolean; end?: ReactNode; onPress: () => void }) {
   const { c } = useTheme();
   return (
-    <Pressable accessibilityRole="button" onPress={() => (tap(), props.onPress())} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.lg, minHeight: TOUCH + 12, paddingHorizontal: space.lg, paddingVertical: space.md, borderTopWidth: props.first ? 0 : 1, borderTopColor: c.border, backgroundColor: pressed ? c.raised : "transparent" })}>
+    <Pressable accessibilityRole="button" accessibilityState={props.off ? { disabled: true } : undefined} disabled={props.off} onPress={() => (tap(), props.onPress())} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.lg, minHeight: TOUCH + 12, paddingHorizontal: space.lg, paddingVertical: space.md, borderTopWidth: props.first ? 0 : 1, borderTopColor: c.border, backgroundColor: pressed ? c.raised : "transparent" })}>
       <View style={{ width: 34, height: 34, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: props.danger ? c.dangerSubtle : c.raised }}>{props.icon}</View>
       <View style={{ flex: 1, gap: 1 }}>
-        <Text numberOfLines={1} style={{ color: props.danger ? c.danger : c.text, fontSize: type.base, fontWeight: "600" }}>
+        <Text numberOfLines={1} style={{ color: props.danger ? c.danger : props.off ? c.textOff : c.text, fontSize: type.base, fontWeight: "600" }}>
           {props.label}
         </Text>
         {props.detail ? (
-          <Text numberOfLines={1} style={{ color: c.text3, fontSize: type.tiny }}>
+          <Text numberOfLines={props.off ? undefined : 1} style={{ color: c.text3, fontSize: type.tiny }}>
             {props.detail}
           </Text>
         ) : null}

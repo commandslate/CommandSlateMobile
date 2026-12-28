@@ -14,6 +14,7 @@ import { useSession } from "../session";
 import { StashSheet } from "./StashSheet";
 import { mono, radius, space, TOUCH, type, useTheme } from "../theme";
 import { LOCAL, type PhoneEnvironment, type PhoneProject, type PhoneThread } from "../wire";
+import { drafts, type Draft } from "../kept";
 import { tap } from "../touch";
 import { words as t } from "../words";
 
@@ -21,13 +22,10 @@ import { words as t } from "../words";
 const MAX_REFS = 8;
 
 export type Reply = { text: string; research?: true; diagram?: true; refs?: string[]; photos?: string[] };
-type Draft = { text: string; research: boolean; diagram: boolean; refs: string[]; photos: Photo[] };
 
 const EMPTY: Draft = { text: "", research: false, diagram: false, refs: [], photos: [] };
 /** A browser has no picker of this kind. */
 const CAN_PHOTO = Platform.OS !== "web";
-/** Each thread's words not yet sent, for as long as the app is open. */
-const drafts = new Map<string, Draft>();
 
 /** The command being typed: the whole box is `/` and a name with nothing after it yet. */
 const slashAt = (text: string): string | null => /^\/(\S*)$/.exec(text)?.[1]?.toLowerCase() ?? null;

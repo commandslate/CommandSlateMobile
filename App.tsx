@@ -16,8 +16,9 @@ import { NewThreadScreen } from "./src/screens/NewThreadScreen";
 import { PairingScreen } from "./src/screens/PairingScreen";
 import { SettingsScreen } from "./src/screens/SettingsScreen";
 import { ThreadsScreen } from "./src/screens/ThreadsScreen";
-import { SessionProvider } from "./src/session";
+import { SessionProvider, useMoved } from "./src/session";
 import { ConfirmSheet } from "./src/ui/ConfirmSheet";
+import { OverScreen, OverSheets } from "./src/ui/Sheet";
 import { useTheme } from "./src/theme";
 import { words as t } from "./src/words";
 
@@ -32,19 +33,31 @@ type Stage =
 type Screens = { Threads: undefined; Chat: { thread: string }; NewThread: { project?: string }; Settings: undefined; Changes: { thread: string } };
 const Stack = createNativeStackNavigator<Screens>();
 
+/** A thread that moves to another computer while it is open goes on in place: the same screen, on its new id. */
+function ChatAt(props: { thread: string; onBack: () => void; onChanges: (thread: string) => void }) {
+  const thread = useMoved(props.thread);
+  return <ChatScreen key={thread} thread={thread} onBack={props.onBack} onChanges={() => props.onChanges(thread)} />;
+}
+function ChangesAt(props: { thread: string; onBack: () => void }) {
+  const thread = useMoved(props.thread);
+  return <ChangesScreen key={thread} thread={thread} onBack={props.onBack} />;
+}
+
 function Paired(props: { computer: Computer | null; onLeave: () => void; onShut: (why: "revoked" | "unpaired") => void }) {
   const { computer } = props;
   const link = useMemo(() => (computer ? computerLink(computer) : demoLink()), [computer]);
   return (
     <SessionProvider link={link} onShut={props.onShut}>
+      <OverSheets.Provider value={<ConfirmSheet />}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen name="Threads">{({ navigation }) => <ThreadsScreen onOpen={(thread) => navigation.navigate("Chat", { thread })} onNew={(project) => navigation.navigate("NewThread", { project })} onTab={(tab) => tab === "settings" && navigation.navigate("Settings")} />}</Stack.Screen>
         <Stack.Screen name="Settings" options={{ animation: "none" }}>{({ navigation }) => <SettingsScreen computer={computer} onTab={(tab) => tab === "threads" && navigation.popTo("Threads")} onNew={() => navigation.navigate("NewThread", {})} onLeave={props.onLeave} />}</Stack.Screen>
         <Stack.Screen name="NewThread">{({ navigation, route }) => <NewThreadScreen project={route.params.project} onBack={() => navigation.goBack()} onStarted={(thread) => navigation.replace("Chat", { thread })} />}</Stack.Screen>
-        <Stack.Screen name="Chat">{({ navigation, route }) => <ChatScreen thread={route.params.thread} onBack={() => navigation.goBack()} onChanges={() => navigation.navigate("Changes", { thread: route.params.thread })} />}</Stack.Screen>
-        <Stack.Screen name="Changes">{({ navigation, route }) => <ChangesScreen thread={route.params.thread} onBack={() => navigation.goBack()} />}</Stack.Screen>
+        <Stack.Screen name="Chat">{({ navigation, route }) => <ChatAt thread={route.params.thread} onBack={() => navigation.goBack()} onChanges={(thread) => navigation.navigate("Changes", { thread })} />}</Stack.Screen>
+        <Stack.Screen name="Changes">{({ navigation, route }) => <ChangesAt thread={route.params.thread} onBack={() => navigation.goBack()} />}</Stack.Screen>
       </Stack.Navigator>
-      <ConfirmSheet />
+      <OverScreen />
+      </OverSheets.Provider>
     </SessionProvider>
   );
 }

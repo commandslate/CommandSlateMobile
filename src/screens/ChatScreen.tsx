@@ -1,9 +1,10 @@
-import { Archive, ArrowDown, CircleUser, ChevronLeft, ChevronRight, Ellipsis, Folder, GitBranch, GitPullRequest, MessagesSquare, Monitor, Pin, PinOff, Sparkles, AlarmClock, AlarmClockOff, Check, FolderTree, Inbox, X, SquareTerminal, Workflow, FileDiff, Pencil } from "lucide-react-native";
+import { Archive, ArrowDown, CircleUser, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, Folder, GitBranch, GitPullRequest, MessagesSquare, Monitor, MonitorUp, Pin, PinOff, Sparkles, AlarmClock, AlarmClockOff, Check, FolderTree, Inbox, X, SquareTerminal, Workflow, FileDiff, Pencil } from "lucide-react-native";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { ActivityIndicator, Animated, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { NotDone } from "../client";
+import { remember, seenChats, seenTuning } from "../kept";
 import { useSession } from "../session";
 import { tap } from "../touch";
 import { radius, space, TOUCH, type, useTheme } from "../theme";
@@ -11,6 +12,8 @@ import { ApprovalCard, QuestionCard } from "../ui/Asks";
 import { GoalBar, LimitCard, count, span } from "../ui/ChatParts";
 import { goingOn, settled } from "../going";
 import { LiveStrip } from "../ui/LiveStrip";
+import { MoveBar } from "../ui/MoveBar";
+import { MoveSheet } from "../ui/MoveSheet";
 import { RunBar } from "../ui/RunBar";
 import { AccountSheet } from "../ui/AccountSheet";
 import { ChecksSheet } from "../ui/ChecksSheet";
@@ -24,7 +27,7 @@ import { Timeline } from "../ui/Timeline";
 import { Composer } from "../ui/Composer";
 import { AgentMark } from "../ui/Marks";
 import { Banner, Button, Mark, Skeleton } from "../ui/parts";
-import type { Act, Group, Chat, PhoneTuning } from "../wire";
+import type { Act, Group, Moving, PhoneTuning } from "../wire";
 import { words as t } from "../words";
 
 /** What can be done to the thread itself: a sheet from the foot of the screen, then a box for a new name or a yes to archiving. */
@@ -41,7 +44,7 @@ function Tile(props: { icon: ReactNode; label: string; onPress: () => void }) {
   );
 }
 
-function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () => void; onGit: () => void; onFiles: () => void; onChecks: () => void; onPrs: () => void; onSides: () => void; onTerms: () => void; onAccount: () => void; onRetitle: () => void; pinned: boolean; onPin: () => void; thread: string; away?: "snoozed" | "tidied"; onRename: (title: string) => void; onArchive: () => void }) {
+function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () => void; onGit: () => void; onFiles: () => void; onChecks: () => void; onPrs: () => void; onSides: () => void; onTerms: () => void; onAccount: () => void; onRetitle: () => void; /** Absent where there is no other computer to go to. */ onMove?: () => void; computer?: string; pinned: boolean; onPin: () => void; thread: string; away?: "snoozed" | "tidied"; onRename: (title: string) => void; onArchive: () => void }) {
   const { c } = useTheme();
   const [step, setStep] = useState<"menu" | "title" | "away" | "rename" | "archive" | "snooze" | "group">("menu");
   const { ask } = useSession();
@@ -86,6 +89,7 @@ function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () =
           <SheetRow first icon={<Pencil size={17} color={c.text2} />} label={t.rename} end={<ChevronRight size={16} color={c.textOff} />} onPress={() => setStep("title")} />
           <SheetRow icon={props.pinned ? <PinOff size={17} color={c.text2} /> : <Pin size={17} color={c.text2} />} label={props.pinned ? t.unpin : t.pin} onPress={props.onPin} />
           <SheetRow icon={<Inbox size={17} color={c.text2} />} label={t.organise} detail={t.organiseAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={() => setStep("away")} />
+          {props.onMove ? <SheetRow icon={<MonitorUp size={17} color={c.text2} />} label={t.move} detail={props.computer ? t.runsOn(props.computer) : t.moveAbout} end={<ChevronRight size={16} color={c.textOff} />} onPress={props.onMove} /> : null}
           <SheetRow danger icon={<Archive size={17} color={c.danger} />} label={t.archive} onPress={() => setStep("archive")} />
         </SheetGroup>
         </ScrollView>
@@ -121,15 +125,6 @@ function ThreadMenu(props: { title: string; onClose: () => void; onChanges: () =
   );
 }
 
-// The last few threads opened, as they last stood: opening one again starts from that, not from nothing.
-const seenChats = new Map<string, Chat>();
-const seenTuning = new Map<string, PhoneTuning>();
-function remember<T>(kept: Map<string, T>, thread: string, value: T): void {
-  kept.delete(thread);
-  kept.set(thread, value);
-  if (kept.size > 12) kept.delete(kept.keys().next().value!);
-}
-
 /** One thread: what was said, what waits on the operator, and a reply. */
 export function ChatScreen(props: { thread: string; onBack: () => void; onChanges: () => void }) {
   const { c } = useTheme();
@@ -148,6 +143,18 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
   const chat = useMemo(() => held && settled(held), [held]);
   const about = session.threads?.find((one) => one.id === thread);
   const away = session.offline || !session.engine;
+  // While it moves it leaves this list before its new id is heard, which is no reason to call it closed.
+  const [left, setLeft] = useState<Moving | null>(null);
+  if (about && left !== (about.moving ?? null)) setLeft(about.moving ?? null);
+  const moving = about ? about.moving : left?.state === "failed" ? undefined : (left ?? undefined);
+  const [late, setLate] = useState(false);
+  const goneNow = session.gone && !moving;
+  useEffect(() => {
+    if (!session.gone) return setLate(false);
+    const timer = setTimeout(() => setLate(true), 20_000);
+    return () => clearTimeout(timer);
+  }, [session.gone]);
+  const canMove = session.environments.length > 1 && (!about?.moving || about.moving.state === "failed");
   // Another computer has agents of its own.
   const agents = (about?.computer && session.environments.find((one) => one.name === about.computer)?.agents) || session.agents;
   // What the thread runs on; a computer that does not say leaves the pill off.
@@ -168,7 +175,7 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
   const [git, setGit] = useState(false);
   const [files, setFiles] = useState(false);
   const [checks, setChecks] = useState(false);
-  const [panel, setPanel] = useState<"prs" | "sides" | "asked" | "terms" | "account" | null>(null);
+  const [panel, setPanel] = useState<"prs" | "sides" | "asked" | "terms" | "account" | "move" | null>(null);
   // Whether this project's agents ask before tools: the picker's foot shows and sets it.
   const [access, setAccess] = useState<"full" | "ask" | undefined>(undefined);
   useEffect(() => {
@@ -246,8 +253,13 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
               <Text numberOfLines={1} style={{ flexShrink: 1, color: c.text3, fontSize: type.tiny }}>
                 {about?.space || agents.find((one) => one.id === tuning?.agent)?.name}
               </Text>
-              {about?.computer ? <Monitor size={11} color={c.text3} style={{ marginLeft: space.sm }} /> : null}
-              {about?.computer ? <Text numberOfLines={1} accessibilityLabel={t.runsOn(about.computer)} style={{ flexShrink: 1, color: c.text3, fontSize: type.tiny }}>{about.computer}</Text> : null}
+              {about?.computer ? (
+                <Pressable accessibilityRole={canMove ? "button" : undefined} accessibilityLabel={t.runsOn(about.computer)} accessibilityHint={canMove ? t.move : undefined} hitSlop={14} disabled={away || !canMove} onPress={() => (tap(), setPanel("move"))} style={({ pressed }) => ({ flexShrink: 1, flexDirection: "row", alignItems: "center", gap: space.sm, marginLeft: space.sm, opacity: pressed ? 0.6 : 1 })}>
+                  <Monitor size={11} color={c.text3} />
+                  <Text numberOfLines={1} style={{ flexShrink: 1, color: c.text3, fontSize: type.tiny }}>{about.computer}</Text>
+                  {canMove ? <ChevronDown size={11} color={c.text3} /> : null}
+                </Pressable>
+              ) : null}
             </View>
           ) : null}
         </View>
@@ -261,6 +273,7 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
       {panel === "prs" ? <RequestsSheet thread={thread} onClose={() => setPanel(null)} /> : null}
       {panel === "sides" || panel === "asked" ? <SidesSheet thread={thread} latest={panel === "asked"} onClose={() => setPanel(null)} /> : null}
       {panel === "account" ? <AccountSheet thread={thread} agent={tuning?.agent} onClose={() => setPanel(null)} /> : null}
+      {panel === "move" ? <MoveSheet thread={thread} onClose={() => setPanel(null)} /> : null}
       {panel === "terms" ? <TerminalsSheet thread={thread} onClose={() => setPanel(null)} /> : null}
       {checks ? <ChecksSheet thread={thread} onClose={() => setChecks(false)} /> : null}
       {files ? <FilesSheet thread={thread} onClose={() => setFiles(false)} /> : null}
@@ -278,6 +291,8 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
           onTerms={() => (setMenu(false), setPanel("terms"))}
           onAccount={() => (setMenu(false), setPanel("account"))}
           onRetitle={() => (setMenu(false), void ask({ verb: "retitle", thread }))}
+          onMove={canMove ? () => (setMenu(false), setPanel("move")) : undefined}
+          computer={about?.computer}
           pinned={about?.pinned === true}
           thread={thread}
           away={about?.away}
@@ -307,8 +322,8 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
         >
           {
             <View style={{ gap: space.lg }}>
-              {session.gone ? <Text style={note}>{t.gone}</Text> : null}
-              {!chat && !session.gone ? <Skeleton rows={5} /> : null}
+              {goneNow ? <Text style={note}>{t.gone}</Text> : session.gone && moving && late ? <Text style={note}>{t.moveLost(moving.to)}</Text> : null}
+              {!chat && !goneNow ? <Skeleton rows={5} /> : null}
               {chat?.more ? <Button kind="quiet" label={t.earlier} disabled={paging || away} onPress={earlier} /> : null}
               {chat && chat.messages.length === 0 ? <Text style={note}>{t.emptyChat}</Text> : null}
             </View>
@@ -350,10 +365,11 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
           </Pressable>
         ) : null}
         </Animated.View>
-        {chat && !session.gone ? <LiveStrip chat={chat} asks={!!approval || !!chat.question} since={asked?.at} fetchShown={fetchShown} /> : null}
+        {chat && !session.gone && moving?.state !== "moving" ? <LiveStrip chat={chat} asks={!!approval || !!chat.question} since={asked?.at} fetchShown={fetchShown} /> : null}
+        {moving ? <MoveBar moving={moving} away={away} onCancel={() => void ask({ verb: "moveCancel", thread })} onAgain={() => setPanel("move")} /> : null}
         <RunBar thread={props.thread} working={chat?.working ?? false} steps={chat?.messages.length ?? 0} />
         {chat?.goal && chat.goal.status !== "complete" ? <GoalBar goal={chat.goal} /> : null}
-        {chat && !session.gone ? <Composer tuning={tuning ? { agents: agents.some((one) => one.id === tuning.agent) ? agents : [], agent: tuning.agent, model: tuning.model, effort: tuning.effort, boost: tuning.boost, pickAgent: false, access } : undefined} onTune={(pick) => pick.access ? void session.ask({ verb: "prefSet", pref: "access", value: pick.access, thread }).then((done) => setAccess(done.prefs?.space?.access), () => setRefused(t.notSentUnknown)) : void session.ask({ verb: "tune", thread, ...(pick.agent ? { agent: pick.agent } : {}), ...(pick.model ? { model: pick.model } : {}), ...(pick.effort ? { effort: pick.effort } : {}), ...(pick.boost === undefined ? {} : { boost: pick.boost }) }).then((done) => done.tuning && setTuning(done.tuning), (error) => setRefused(error instanceof NotDone && error.message ? t.notSent(error.message) : t.notSentUnknown))} thread={thread} working={chat.working} away={away} commands={chat.slashCommands ?? []} others={others} onPhoto={(data) => session.ask({ verb: "photo", data }).then((done) => done.photo ?? null, () => null)} onSend={(reply) => {
+        {chat && !goneNow ? <Composer blocked={moving?.state === "moving" ? t.moveBlocked : undefined} tuning={tuning ? { agents: agents.some((one) => one.id === tuning.agent) ? agents : [], agent: tuning.agent, model: tuning.model, effort: tuning.effort, boost: tuning.boost, pickAgent: false, access } : undefined} onTune={(pick) => pick.access ? void session.ask({ verb: "prefSet", pref: "access", value: pick.access, thread }).then((done) => setAccess(done.prefs?.space?.access), () => setRefused(t.notSentUnknown)) : void session.ask({ verb: "tune", thread, ...(pick.agent ? { agent: pick.agent } : {}), ...(pick.model ? { model: pick.model } : {}), ...(pick.effort ? { effort: pick.effort } : {}), ...(pick.boost === undefined ? {} : { boost: pick.boost }) }).then((done) => done.tuning && setTuning(done.tuning), (error) => setRefused(error instanceof NotDone && error.message ? t.notSent(error.message) : t.notSentUnknown))} thread={thread} working={chat.working} away={away} commands={chat.slashCommands ?? []} others={others} onPhoto={(data) => session.ask({ verb: "photo", data }).then((done) => done.photo ?? null, () => null)} onSend={(reply) => {
           // `/btw` is a side chat, as on the computer: asked beside the thread, which never sees it.
           const side = /^\/(?:btw|side)(?:\s+([\s\S]+))?$/.exec(reply.text.trim());
           if (!side) return ask({ verb: "reply", thread, ...reply });

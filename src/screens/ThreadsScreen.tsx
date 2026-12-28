@@ -34,6 +34,7 @@ function stateOf(thread: PhoneThread, now: number): string | null {
   if (thread.waiting === "question") return t.asksQuestion;
   if (thread.waiting === "approval") return t.asksApproval;
   if (thread.waiting === "you") return thread.note || t.needsYou;
+  if (thread.moving) return t.moveState[thread.moving.state](thread.moving.to);
   if (thread.watching) return t.rowGoing(watchWords(thread.watching), forHow(now - thread.watching.since));
   return thread.working ? t.working : null;
 }
@@ -60,7 +61,7 @@ function Part(props: { part: RowPart; thread: PhoneThread; now: number }): React
     case "provider":
       return row.provider ? <AgentMark id={row.provider} size={14} /> : null;
     case "agentState":
-      return busy(thread) ? <Mark state="working" /> : row.asleep ? <Moon accessibilityLabel={t.rowAsleep} size={13} color={c.textOff} /> : null;
+      return busy(thread) || thread.moving?.state === "moving" ? <Mark state="working" /> : row.asleep ? <Moon accessibilityLabel={t.rowAsleep} size={13} color={c.textOff} /> : null;
     case "ci":
       return row.ci ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: row.ci === "failed" ? c.danger : row.ci === "passed" ? c.success : c.warning }} /> : null;
     case "diff":
@@ -72,9 +73,9 @@ function Part(props: { part: RowPart; thread: PhoneThread; now: number }): React
       ) : null;
     case "state": {
       const words = stateOf(thread, props.now) ?? (row.state ? t.rowState[row.state.kind] : "");
-      const waits = thread.waiting || (!busy(thread) && row.state && WAITS.has(row.state.kind));
+      const waits = thread.waiting || thread.moving?.state === "failed" || (!busy(thread) && row.state && WAITS.has(row.state.kind));
       return words ? (
-        <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: type.small, fontWeight: waits ? "600" : "400", color: waits ? c.warning : busy(thread) ? c.accent : row.state?.kind === "ready" ? c.success : c.text2 }}>
+        <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: type.small, fontWeight: waits ? "600" : "400", color: waits ? c.warning : busy(thread) || thread.moving ? c.accent : row.state?.kind === "ready" ? c.success : c.text2 }}>
           {words}
         </Text>
       ) : null;

@@ -15,6 +15,7 @@ import { goingOn, settled } from "../going";
 import { LiveStrip } from "../ui/LiveStrip";
 import { MoveBar } from "../ui/MoveBar";
 import { MoveSheet } from "../ui/MoveSheet";
+import { RepoBar } from "../ui/RepoBar";
 import { RunBar } from "../ui/RunBar";
 import { AccountSheet } from "../ui/AccountSheet";
 import { ChecksSheet } from "../ui/ChecksSheet";
@@ -392,6 +393,7 @@ export function ChatScreen(props: { thread: string; onBack: () => void; onChange
           if (!side[1]) return (setPanel("sides"), Promise.resolve(true));
           return ask({ verb: "sideAsk", thread, text: side[1].trim() }).then((done) => (done && setPanel("asked"), done));
         }} onStop={() => void ask({ verb: "stopTurn", thread })} /> : null}
+        {chat && !goneNow ? <RepoBar key={thread} thread={thread} working={chat.working} stamp={`${about?.row?.repo ?? ""} ${git}`} off={away || moving?.state === "moving"} onChanges={props.onChanges} onGit={() => setGit(true)} /> : null}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

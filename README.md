@@ -63,7 +63,7 @@ The limits are the desktop server's, so lifting one is a change there first:
 
 An older desktop leaves out what it does not know, and the app then hides it:
 no computers named, no computer to pick and no moving; no `making` event, no
-new projects.
+new projects; no base told, no merge under the message box.
 
 ## Threads on other computers
 
@@ -116,8 +116,9 @@ needs a development build on a phone (`npx expo run:android`, or
 - `src/screens/`: Connect, Pairing, Threads, Chat, Changes, New thread, New
   project, Settings.
 - `src/ui/`: the parts of those screens. `Sheet` is the one every menu and card
-  comes up in, `GrowingInput` the box every message is written in, and
-  `LiveStrip` the line over it that says what works.
+  comes up in, `GrowingInput` the box every message is written in,
+  `LiveStrip` the line over it that says what works, and `RepoBar` the
+  thread's repos under it.
 - `src/begun.ts`: threads this phone just started, until their first message.
 
 ## Rules that matter

@@ -15,7 +15,7 @@ export const TAB_BAR_SPACE = 96;
 
 /**
  * The app's three places as one bubble that floats over the screen's foot:
- * the threads, a new thread and the settings. Icons alone, evenly spread; only the place you are on
+ * the threads, a new thread and the settings. Icons alone, no wider than they need, in the middle; only the place you are on
  * is lit, on a lighter bubble inside it. What is behind shows
  * faintly through, as glass does.
  */
@@ -28,7 +28,7 @@ export function TabBar(props: { at: Place; waiting?: number; canNew: boolean; on
   const tab = (id: Place, label: string, Icon: typeof Settings, onPress: () => void, badge = 0, off = false) => {
     const on = props.at === id;
     return (
-      <Pressable accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={label} disabled={off} onPress={() => (tap(), onPress())} style={({ pressed }) => ({ flex: 1, alignItems: "center", justifyContent: "center", height: 48, borderRadius: 24, backgroundColor: on ? (dark ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.07)") : "transparent", opacity: off ? 0.35 : pressed ? 0.6 : 1 })}>
+      <Pressable accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={label} disabled={off} onPress={() => (tap(), onPress())} style={({ pressed }) => ({ width: 64, alignItems: "center", justifyContent: "center", height: 48, borderRadius: 24, backgroundColor: on ? (dark ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.07)") : "transparent", opacity: off ? 0.35 : pressed ? 0.6 : 1 })}>
         <View>
           <Icon size={23} color={on ? c.accent : c.text3} strokeWidth={on ? 2.4 : 2} />
           {badge > 0 ? (
@@ -41,7 +41,7 @@ export function TabBar(props: { at: Place; waiting?: number; canNew: boolean; on
     );
   };
   return (
-    <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, bottom: Math.max(bottom, space.lg) + 4, paddingHorizontal: space.xl }}>
+    <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, bottom: Math.max(bottom, space.lg) + 4, alignItems: "center" }}>
       <View accessibilityRole="tablist" style={{ flexDirection: "row", alignItems: "center", gap: 4, padding: 6, borderRadius: 30, borderWidth: 1, borderColor: rim, backgroundColor: glass, ...lift }}>
         {tab("threads", t.tabThreads, MessagesSquare, () => props.onTab("threads"), props.waiting)}
         {tab("new", t.newThread, SquarePen, props.onNew, 0, !props.canNew)}

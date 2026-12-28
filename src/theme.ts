@@ -80,8 +80,8 @@ const light: Colors = {
 /** The desktop's steps, a little larger where a thumb has to land. */
 export const space = { xs: 2, sm: 4, md: 8, lg: 12, xl: 16, xxl: 24 } as const;
 export const radius = { sm: 6, md: 8, lg: 10, xl: 12, pill: 999 } as const;
-/** The desktop reads at 13px from a desk; a phone in the hand needs two more. */
-export const type = { tiny: 12, small: 13, base: 15, large: 17, title: 22, headline: 28 } as const;
+/** The desktop reads at 13px from a desk; a phone in the hand needs two more to read, and one more in a list that is scanned ([row]). */
+export const type = { tiny: 12, small: 13, row: 14, base: 15, large: 17, title: 19, headline: 22 } as const;
 export const mono = Platform.select({ ios: "Menlo", android: "monospace", default: "ui-monospace, Menlo, Consolas, monospace" });
 /** The smallest thing a thumb is asked to hit. */
 export const TOUCH = 44;

@@ -17,21 +17,26 @@ import { MARK_COLUMN, MARK_GAP, ROW_PAD } from "./ThreadRow";
 
 /** A face's art fills about 72% of its box, so this size draws it as wide as the marks' column. */
 const FACE = 34;
+/** A heading's height; its hit slop makes up the rest of a thumb. */
+const LINE = 36;
 
 /** A project's line: a press folds its threads, and the + starts one in it. */
 export function ProjectHead(props: { project: Pick<PhoneProject, "name" | "icon" | "hue">; title: string; count: number; open: boolean; onToggle: () => void; onNew?: () => void }) {
   const { c } = useTheme();
   const Chevron = props.open ? ChevronDown : ChevronRight;
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", marginTop: space.lg }}>
+    <View style={{ flexDirection: "row", alignItems: "center", marginTop: space.md }}>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: props.open }}
+        hitSlop={{ top: 4, bottom: 4 }}
         onPress={props.onToggle}
-        style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", gap: MARK_GAP, minHeight: TOUCH + 4, paddingLeft: ROW_PAD, borderRadius: radius.lg, backgroundColor: pressed ? c.raised : "transparent" })}
+        style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", gap: MARK_GAP, minHeight: LINE, paddingLeft: ROW_PAD, borderRadius: radius.lg, backgroundColor: pressed ? c.raised : "transparent" })}
       >
-        <ProjectTile project={props.project} size={MARK_COLUMN} />
-        <Text accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1, color: c.text, fontSize: type.large, fontWeight: "600" }}>
+        <View style={{ width: MARK_COLUMN, alignItems: "center" }}>
+          <ProjectTile project={props.project} size={18} />
+        </View>
+        <Text accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1, color: c.text2, fontSize: type.small, fontWeight: "600" }}>
           {props.title}
         </Text>
         <Chevron size={14} color={c.text3} />
@@ -39,8 +44,8 @@ export function ProjectHead(props: { project: Pick<PhoneProject, "name" | "icon"
         {props.open || props.count === 0 ? null : <Text style={{ paddingRight: ROW_PAD, color: c.textOff, fontSize: type.tiny, fontVariant: ["tabular-nums"] }}>{props.count}</Text>}
       </Pressable>
       {props.onNew ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={t.newThreadIn(props.title)} onPress={props.onNew} style={({ pressed }) => ({ width: TOUCH, height: TOUCH, alignItems: "flex-end", justifyContent: "center", paddingRight: ROW_PAD, opacity: pressed ? 0.6 : 1 })}>
-          <Plus size={18} color={c.text3} />
+        <Pressable accessibilityRole="button" accessibilityLabel={t.newThreadIn(props.title)} hitSlop={{ top: 4, bottom: 4 }} onPress={props.onNew} style={({ pressed }) => ({ width: TOUCH, height: LINE, alignItems: "flex-end", justifyContent: "center", paddingRight: ROW_PAD, opacity: pressed ? 0.6 : 1 })}>
+          <Plus size={16} color={c.text3} />
         </Pressable>
       ) : null}
     </View>
@@ -62,7 +67,7 @@ export function BotsFold(props: { mates: Mate[]; open: boolean; last: boolean; a
         accessibilityState={{ expanded: props.open }}
         hitSlop={{ top: 4, bottom: 4 }}
         onPress={props.onToggle}
-        style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.sm + 2, height: 38, paddingHorizontal: ROW_PAD, backgroundColor: pressed ? c.overlay : "transparent" })}
+        style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.sm + 2, height: 32, paddingHorizontal: ROW_PAD, backgroundColor: pressed ? c.overlay : "transparent" })}
       >
         <Text style={{ color: c.text3, fontSize: type.tiny, fontWeight: "600" }}>{t.teamFold}</Text>
         <Text style={{ color: c.textOff, fontSize: type.tiny, fontVariant: ["tabular-nums"] }}>{props.mates.length}</Text>
@@ -97,12 +102,12 @@ function BotRow(props: { mate: Mate; model: string; onOpen: () => void }) {
     <Pressable
       accessibilityRole="button"
       onPress={props.onOpen}
-      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: MARK_GAP - 5, minHeight: TOUCH + 6, paddingBottom: 6, paddingLeft: ROW_PAD - 5, paddingRight: ROW_PAD, backgroundColor: pressed ? c.overlay : "transparent" })}
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: MARK_GAP - 5, minHeight: TOUCH, paddingBottom: 4, paddingLeft: ROW_PAD - 5, paddingRight: ROW_PAD, backgroundColor: pressed ? c.overlay : "transparent" })}
     >
       <Face face={mate.face} hue={mate.hue} size={FACE} state={mate.state} />
       <View style={{ flex: 1, gap: 2 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <Text numberOfLines={1} style={{ flexShrink: 1, color: c.text, fontSize: type.base, fontWeight: "600" }}>
+          <Text numberOfLines={1} style={{ flexShrink: 1, color: c.text, fontSize: type.row, fontWeight: "600" }}>
             {mate.name}
           </Text>
           {mate.waiting ? <Text style={{ color: c.warning, fontSize: type.tiny, fontWeight: "700" }}>{t.mateWaiting(mate.waiting)}</Text> : null}
@@ -115,12 +120,12 @@ function BotRow(props: { mate: Mate; model: string; onOpen: () => void }) {
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
           {mate.caption ? (
-            <Text numberOfLines={1} style={{ flexShrink: 1, color: c.text3, fontSize: type.small }}>
+            <Text numberOfLines={1} style={{ flexShrink: 1, color: c.text3, fontSize: type.tiny }}>
               {`${mate.caption}  ·`}
             </Text>
           ) : null}
           <AgentMark id={mate.agent} size={11} />
-          <Text numberOfLines={1} style={{ flexShrink: mate.caption ? 0 : 1, color: c.text3, fontSize: type.small }}>
+          <Text numberOfLines={1} style={{ flexShrink: mate.caption ? 0 : 1, color: c.text3, fontSize: type.tiny }}>
             {props.model}
           </Text>
         </View>

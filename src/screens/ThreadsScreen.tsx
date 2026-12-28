@@ -154,24 +154,25 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
           <View style={{ paddingHorizontal: space.sm }}>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: space.xl, paddingBottom: space.md }}>
-            <Text accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1, color: c.text, fontSize: type.headline, fontWeight: "600" }}>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: space.md, paddingBottom: space.md }}>
+            {/* Small: the rail's lit icon has said where this is already. */}
+            <Text accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1, paddingLeft: space.sm, color: c.text, fontSize: type.large, fontWeight: "600" }}>
               {shown === null ? t.threads : shown || t.noProject}
             </Text>
             <View style={{ flex: 1 }} />
             {making ? (
-              <Pressable accessibilityRole="button" accessibilityLabel={t.newProject} hitSlop={{ top: 8, bottom: 8, left: 8, right: 2 }} onPress={() => (tap(), props.onNewProject())} style={({ pressed }) => ({ width: 38, height: 34, alignItems: "center", justifyContent: "center", marginRight: space.md, borderRadius: 17, borderWidth: 1, borderColor: c.border, backgroundColor: pressed ? c.raised : c.surface })}>
+              <Pressable accessibilityRole="button" accessibilityLabel={t.newProject} hitSlop={{ top: 8, bottom: 8, left: 8, right: 2 }} onPress={() => (tap(), props.onNewProject())} style={({ pressed }) => ({ width: 34, height: 30, alignItems: "center", justifyContent: "center", marginRight: space.md, borderRadius: 15, borderWidth: 1, borderColor: c.border, backgroundColor: pressed ? c.raised : c.surface })}>
                 <FolderPlus size={16} color={c.text2} />
               </Pressable>
             ) : null}
-            <Pressable accessibilityRole="button" accessibilityLabel={t.team} hitSlop={8} onPress={() => setTeam({ space: shown, project: projects.find((one) => one.name === shown)?.id })} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.sm, height: 34, paddingHorizontal: space.lg, borderRadius: 17, borderWidth: 1, borderColor: c.border, backgroundColor: pressed ? c.raised : c.surface })}>
-              <Users size={15} color={c.text2} />
+            <Pressable accessibilityRole="button" accessibilityLabel={t.team} hitSlop={8} onPress={() => setTeam({ space: shown, project: projects.find((one) => one.name === shown)?.id })} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.sm, height: 30, paddingHorizontal: space.lg - 2, borderRadius: 15, borderWidth: 1, borderColor: c.border, backgroundColor: pressed ? c.raised : c.surface })}>
+              <Users size={14} color={c.text2} />
               <Text style={{ color: c.text, fontSize: type.small, fontWeight: "600" }}>{t.team}</Text>
             </Pressable>
           </View>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: TOUCH, paddingHorizontal: space.lg, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: radius.xl }}>
-            <Search size={16} color={c.text3} />
-            <TextInput value={query} onChangeText={setQuery} placeholder={t.search} accessibilityLabel={t.search} placeholderTextColor={c.textOff} autoCapitalize="none" autoCorrect={false} returnKeyType="search" style={{ flex: 1, color: c.text, fontSize: type.base, paddingVertical: 0 }} />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, height: 38, paddingHorizontal: space.lg, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: radius.lg }}>
+            <Search size={15} color={c.text3} />
+            <TextInput value={query} onChangeText={setQuery} placeholder={t.search} accessibilityLabel={t.search} placeholderTextColor={c.textOff} autoCapitalize="none" autoCorrect={false} returnKeyType="search" style={{ flex: 1, alignSelf: "stretch", color: c.text, fontSize: type.row, paddingVertical: 0 }} />
           </View>
           <MakingRows onStart={props.onNew} onRetry={props.onNewProject} />
           {environments.length > 1 ? <ComputerBar computers={environments} counts={counts} picked={computer?.id ?? null} onPick={setOn} /> : null}
@@ -231,7 +232,7 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
           ) : section.shelf ? (
             <ShelfBar shelf={section.shelf} count={section.count} open={opens(section.shelf)} note={section.note} onToggle={() => flip(section.shelf!)} />
           ) : (
-            <Text style={{ color: c.warning, fontSize: type.small, fontWeight: "600", paddingTop: space.xl + 2, paddingBottom: space.sm, paddingHorizontal: ROW_PAD }}>{section.title}</Text>
+            <Text style={{ color: c.warning, fontSize: type.small, fontWeight: "600", paddingTop: space.lg, paddingBottom: space.sm, paddingHorizontal: ROW_PAD }}>{section.title}</Text>
           )
         }
         renderItem={({ item, section, index }) => (

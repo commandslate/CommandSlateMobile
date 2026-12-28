@@ -32,7 +32,7 @@ export function ago(iso: string, now: number): string {
   return minutes < 60 * 24 ? t.hours(Math.floor(minutes / 60)) : t.days(Math.floor(minutes / (60 * 24)));
 }
 
-const PAD = { compact: 8, comfortable: 11, roomy: 15 } as const;
+const PAD = { compact: 5, comfortable: 8, roomy: 12 } as const;
 const WAITS = new Set(["questions", "needsYou", "waiting", "conflicts"]);
 
 /** How long something has run, to the minute: a row is not read by the second. */
@@ -96,9 +96,9 @@ export function ThreadRow(props: { thread: PhoneThread; rows: Rows; now: number;
     >
       <View style={{ flexDirection: "row", gap: MARK_GAP, paddingLeft: ROW_PAD + Math.min(props.depth, 3) * 16, backgroundColor: tinted ? c.warningSubtle : "transparent" }}>
         <View style={{ width: MARK_COLUMN, alignItems: "center", paddingTop: PAD[rows.density] + 1 }}>{row.provider ? <AgentMark id={row.provider} size={18} /> : <MessageSquare size={16} color={c.textOff} />}</View>
-        <View style={{ flex: 1, gap: 3, paddingVertical: PAD[rows.density], paddingRight: ROW_PAD, borderTopWidth: props.first ? 0 : 1, borderTopColor: c.border }}>
+        <View style={{ flex: 1, gap: 2, paddingVertical: PAD[rows.density], paddingRight: ROW_PAD, borderTopWidth: props.first ? 0 : 1, borderTopColor: c.border }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-            <Text numberOfLines={1} style={{ flex: 1, color: c.text, fontSize: type.base, lineHeight: 20, fontWeight: "600" }}>
+            <Text numberOfLines={1} style={{ flex: 1, color: c.text, fontSize: type.row, lineHeight: 19, fontWeight: "600" }}>
               {thread.title || t.untitled}
             </Text>
             {thread.pinned ? <Pin size={12} color={c.success} /> : null}
@@ -113,7 +113,7 @@ export function ThreadRow(props: { thread: PhoneThread; rows: Rows; now: number;
                 </Text>
               </View>
             ) : null}
-            <Text numberOfLines={1} style={{ flex: 1, color: c.text3, fontSize: type.small, lineHeight: 18 }}>
+            <Text numberOfLines={1} style={{ flex: 1, color: c.text3, fontSize: type.tiny, lineHeight: 18 }}>
               {facts.map((one, at) => (
                 <Fragment key={at}>
                   {at > 0 ? <Text style={{ color: c.textOff }}>{"  ·  "}</Text> : null}

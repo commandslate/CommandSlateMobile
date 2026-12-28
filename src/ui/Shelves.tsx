@@ -54,12 +54,12 @@ export function ShelfBar(props: { shelf: Shelf; count?: number; open: boolean; n
       accessibilityRole="button"
       accessibilityState={{ expanded: props.open }}
       onPress={() => (tap(), props.onToggle())}
-      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: MARK_GAP, minHeight: TOUCH + 4, marginTop: space.md, paddingHorizontal: ROW_PAD, borderRadius: radius.lg, backgroundColor: pressed ? c.raised : "transparent" })}
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: MARK_GAP, minHeight: TOUCH, marginTop: space.sm, paddingHorizontal: ROW_PAD, borderRadius: radius.lg, backgroundColor: pressed ? c.raised : "transparent" })}
     >
       <View style={{ width: MARK_COLUMN, alignItems: "center" }}>
         <Icon size={16} color={c.text3} />
       </View>
-      <Text style={{ color: c.text2, fontSize: type.base, fontWeight: "600" }}>{t.shelf[props.shelf]}</Text>
+      <Text style={{ color: c.text2, fontSize: type.small, fontWeight: "600" }}>{t.shelf[props.shelf]}</Text>
       {props.count === undefined ? null : <Text style={{ color: c.textOff, fontSize: type.tiny, fontVariant: ["tabular-nums"] }}>{props.count}</Text>}
       <Text numberOfLines={1} style={{ flex: 1, textAlign: "right", color: c.text3, fontSize: type.tiny }}>
         {props.open ? "" : props.note}
@@ -114,10 +114,10 @@ export function ArchiveFold(props: { open: boolean; now: number; listed: string;
                 <Text accessibilityRole="header" style={{ color: c.text3, fontSize: type.tiny, fontWeight: "600", paddingHorizontal: ROW_PAD, paddingTop: space.md, paddingBottom: space.sm }}>{t.archiveWhen[when]}</Text>
                 <View style={{ backgroundColor: c.surface, borderRadius: radius.xl, overflow: "hidden" }}>
                   {its.map((one, index) => (
-                    <View key={one.id} style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: TOUCH + 12, paddingHorizontal: ROW_PAD, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: c.border }}>
+                    <View key={one.id} style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: TOUCH + 6, paddingHorizontal: ROW_PAD, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: c.border }}>
                       <View style={{ flex: 1, gap: 1 }}>
-                        <Text numberOfLines={1} style={{ color: c.text, fontSize: type.base, fontWeight: "500" }}>{one.title || t.untitled}</Text>
-                        <Text numberOfLines={1} style={{ color: c.text3, fontSize: type.small }}>{[one.space || t.noProject, ...(one.computer ? [one.computer] : [])].join("  ·  ")}</Text>
+                        <Text numberOfLines={1} style={{ color: c.text, fontSize: type.row, fontWeight: "500" }}>{one.title || t.untitled}</Text>
+                        <Text numberOfLines={1} style={{ color: c.text3, fontSize: type.tiny }}>{[one.space || t.noProject, ...(one.computer ? [one.computer] : [])].join("  ·  ")}</Text>
                       </View>
                       <Pressable accessibilityRole="button" accessibilityLabel={t.archiveBackNamed(one.title || t.untitled)} disabled={busy !== null} hitSlop={6} onPress={() => (tap(), restore(one.id))} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.sm, height: 34, paddingHorizontal: space.lg, borderRadius: radius.lg, backgroundColor: pressed ? c.border : c.raised, opacity: busy !== null && busy !== one.id ? 0.5 : 1 })}>
                         {busy === one.id ? <ActivityIndicator size="small" color={c.text3} /> : <ArchiveRestore size={15} color={c.text2} />}

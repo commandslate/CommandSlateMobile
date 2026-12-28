@@ -29,7 +29,7 @@ function Group(props: { title: string; note?: string; children: ReactNode }) {
 function Line(props: { first?: boolean; title: string; value?: string; icon?: ReactNode; end?: ReactNode; danger?: boolean; onPress?: () => void }) {
   const { c } = useTheme();
   return (
-    <Pressable disabled={!props.onPress} accessibilityRole={props.onPress ? "button" : undefined} onPress={props.onPress} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.lg, minHeight: TOUCH + 4, paddingHorizontal: space.xl, paddingVertical: space.md, borderTopWidth: props.first ? 0 : 1, borderTopColor: c.border, backgroundColor: pressed ? c.raised : "transparent" })}>
+    <Pressable disabled={!props.onPress} accessibilityRole={props.onPress ? "button" : undefined} onPress={props.onPress} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.lg, minHeight: TOUCH, paddingHorizontal: space.lg, paddingVertical: space.md, borderTopWidth: props.first ? 0 : 1, borderTopColor: c.border, backgroundColor: pressed ? c.raised : "transparent" })}>
       {props.icon}
       <Text numberOfLines={1} style={{ flexShrink: 1, color: props.danger ? c.danger : c.text, fontSize: type.base }}>
         {props.title}
@@ -98,8 +98,8 @@ export function SettingsScreen(props: { computer: Computer | null; onTab: (tab: 
   return (
     <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: c.list }}>
       {demo ? <Banner tone="note" words={t.demoBanner} /> : offline ? <Banner words={t.offline} /> : engine ? null : <Banner words={t.engineRestarting} />}
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: space.xl, gap: space.xxl, paddingBottom: foot }}>
-        <Text accessibilityRole="header" style={{ color: c.text, fontSize: type.headline, fontWeight: "600" }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: space.xl, paddingTop: space.lg, gap: space.xl, paddingBottom: foot }}>
+        <Text accessibilityRole="header" style={{ color: c.text, fontSize: type.large, fontWeight: "600" }}>
           {t.settings}
         </Text>
 

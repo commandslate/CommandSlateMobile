@@ -49,6 +49,9 @@ function sample(): { threads: PhoneThread[]; chats: Map<string, Chat> } {
     { id: "t3", title: "Upgrade the payments SDK", space: "billing-api", computer: "Studio Mac", working: true, at: ago(2), row: { provider: "claude", repo: "billing-api", branch: "chore/payments-sdk-9", diff: { added: 230, removed: 187 }, ci: "failed", request: { label: "#48", merged: false }, ticket: "PAY-212", state: { kind: "worked" } } },
     { id: "t6", title: "Audit every page for contrast", space: "design-system", working: true, watching: { count: 3, agents: 2, label: "Check the forms", since: Date.now() - 12 * MIN }, at: ago(9), row: { provider: "claude", repo: "design-system", branch: "a11y/contrast", state: { kind: "worked" } } },
     { id: "t4", title: "Write release notes for 2.4", space: "", working: false, at: ago(55), row: { provider: "claude", state: { kind: "ready" }, asleep: true } },
+    { id: "t9", title: "Plan the spring sale page", space: "storefront", computer: "Build server", working: true, at: ago(1), row: { provider: "claude", model: "opus" } },
+    { id: "t7", title: "New thread", space: "billing-api", working: false, at: ago(60 * 24 * 5), row: { provider: "codex", asleep: true } },
+    { id: "t8", title: "Look into slow refunds", space: "billing-api", computer: "Attic Linux box", working: false, at: ago(60 * 30) },
     { id: "t5", title: "Tidy the onboarding copy", space: "storefront", working: false, at: ago(60 * 26), row: { provider: "claude", repo: "storefront-web", branch: "copy/onboarding", ci: "passed", request: { label: "#41", merged: true }, state: { kind: "merged" }, asleep: true } },
   ];
   const chats = new Map<string, Chat>();
@@ -253,11 +256,17 @@ export function demoLink(): Link {
     async act(asked: Act) {
       if (asked.verb === "start") {
         const id = `n${++seq}`;
+        // As a computer does: a while for its worktrees, then for its agent.
+        await new Promise((done) => setTimeout(done, 1_800));
         const space = PROJECTS.find((one) => one.id === asked.project)?.name ?? "";
         const on = ENVIRONMENTS.find((one) => one.id === asked.environment);
         threads.unshift({ id, title: asked.text.split("\n", 1)[0]!.slice(0, 80), space, ...(on ? { computer: on.name } : {}), working: true, at: new Date().toISOString() });
-        chats.set(id, { threadId: id, working: true, more: false, messages: [say("user", asked.text, { at: Date.now() })] });
-        settle(id, "These are sample threads, so nothing ran. On a paired computer an agent would start on this now.");
+        chats.set(id, { threadId: id, working: false, more: false, messages: [] });
+        setTimeout(() => {
+          chats.set(id, { threadId: id, working: true, more: false, messages: [say("user", asked.text, { at: Date.now() })] });
+          publish(id);
+          settle(id, "These are sample threads, so nothing ran. On a paired computer an agent would start on this now.");
+        }, 1_800);
         publish();
         return { thread: id };
       }

@@ -1,8 +1,9 @@
 import { ChevronLeft } from "lucide-react-native";
-import { useState } from "react";
-import { KeyboardAvoidingView, Pressable, Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { Keyboard, KeyboardAvoidingView, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { begin, type Begun } from "../begun";
 import { NotDone } from "../client";
 import { useRuns } from "../runs";
 import { useSession } from "../session";
@@ -10,29 +11,44 @@ import { space, TOUCH, type, useTheme } from "../theme";
 import { Composer } from "../ui/Composer";
 import { ProjectTile } from "../ui/Marks";
 import { Banner } from "../ui/parts";
+import { Starting, type StartStage } from "../ui/Starting";
 import { words as t } from "../words";
 
 /** A new thread: an empty chat, with its project and what it runs on picked in the box a reply is written in. */
-export function NewThreadScreen(props: { project?: string; onBack: () => void; onNewProject: () => void; onStarted: (thread: string) => void }) {
+export function NewThreadScreen(props: { project?: string; /** The computer whose threads the list showed alone. */ computer?: string; onBack: () => void; onNewProject: () => void; onStarted: (thread: string) => void }) {
   const { c } = useTheme();
   const { projects, making, start, ask, offline, engine } = useSession();
   const [picked, setPicked] = useState<string | undefined>(props.project ?? projects[0]?.id);
   const project = projects.find((one) => one.id === picked) ?? projects[0];
   const [local, setLocal] = useState(false);
   // The project's own computer, until one is picked by hand.
-  const runs = useRuns(project?.environment);
+  const runs = useRuns(project?.environment, props.computer ? { environment: props.computer } : undefined);
   const [refused, setRefused] = useState<string | null>(null);
+  /** What was sent and how far it has got, until the thread opens or is refused. */
+  const [sent, setSent] = useState<{ begun: Begun; stage: StartStage } | null>(null);
+  const begun = useRef<Begun | null>(null);
   const away = offline || !engine;
 
-  const go = async (reply: { text: string; research?: true; diagram?: true; photos?: string[] }): Promise<boolean> => {
-    if (!project || runs.blocked) return false;
+  // It works in every repo of its project.
+  const repos = (project?.repos ?? []).map((one) => one.id);
+  const worktrees = local ? 0 : repos.length;
+  const onBegin = (text: string, photos: number) => {
+    Keyboard.dismiss();
     setRefused(null);
-    // It works in every repo of its project.
-    const repos = (project.repos ?? []).map((one) => one.id);
+    begun.current = { text, at: Date.now(), photos, worktrees };
+    setSent({ begun: begun.current, stage: photos > 0 ? "photos" : "thread" });
+  };
+
+  const go = async (reply: { text: string; research?: true; diagram?: true; photos?: string[] }): Promise<boolean> => {
+    if (!project || runs.blocked) return (setSent(null), false);
+    setSent((was) => was && { ...was, stage: "thread" });
     try {
-      props.onStarted(await start(project.id, { ...reply, ...runs.tuned, ...(runs.environment ? { environment: runs.environment } : {}), ...(repos.length > 0 ? { repos, ...(local ? { local: true as const } : {}) } : {}) }));
+      const thread = await start(project.id, { ...reply, ...runs.tuned, ...(runs.environment ? { environment: runs.environment } : {}), ...(repos.length > 0 ? { repos, ...(local ? { local: true as const } : {}) } : {}) });
+      if (begun.current) begin(thread, begun.current);
+      props.onStarted(thread);
       return true;
     } catch (error) {
+      setSent(null);
       setRefused(error instanceof NotDone && error.refused === "offline" ? t.startUnheard : error instanceof NotDone && error.message ? t.notStarted(error.message) : t.notStartedUnknown);
       return false;
     }
@@ -51,12 +67,20 @@ export function NewThreadScreen(props: { project?: string; onBack: () => void; o
       {offline ? <Banner words={t.offline} /> : engine ? null : <Banner words={t.engineRestarting} />}
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+        {sent ? (
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: space.xl }}>
+            <Starting begun={sent.begun} stage={sent.stage} />
+          </ScrollView>
+        ) : (
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: space.xl, padding: space.xxl, overflow: "hidden" }}>
           {project ? <ProjectTile project={project} size={56} round={16} /> : null}
           <Text style={{ color: c.text, fontSize: type.title, fontWeight: "600", textAlign: "center" }}>{t.newThreadAsk}</Text>
         </View>
+        )}
         {/* By the box, where it is seen with the keyboard up. */}
         {refused ? <Text accessibilityRole="alert" style={{ color: c.warning, fontSize: type.small, textAlign: "center", paddingHorizontal: space.xl, paddingBottom: space.md }}>{refused}</Text> : null}
+        {/* Kept while the send is on its way, out of sight: it holds the words should the computer say no. */}
+        <View style={{ display: sent ? "none" : "flex" }}>
         <Composer
           fresh
           thread="new"
@@ -70,10 +94,12 @@ export function NewThreadScreen(props: { project?: string; onBack: () => void; o
           blocked={runs.blocked}
           tuning={runs.agents.length > 0 ? { agents: runs.agents, ...runs.tuned, pickAgent: true } : undefined}
           onTune={runs.tune}
-          onPhoto={(data) => ask({ verb: "photo", data }).then((done) => done.photo ?? null, () => null)}
+          onPhoto={(data) => ask({ verb: "photo", data }).then((done) => done.photo ?? null, () => null).then((id) => (id === null && setSent(null), id))}
+          onBegin={onBegin}
           onSend={go}
           onStop={() => undefined}
         />
+        </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

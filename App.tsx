@@ -31,7 +31,7 @@ type Stage =
   | { at: "paired"; computer: Computer }
   | { at: "demo" };
 
-type Screens = { Threads: undefined; Chat: { thread: string }; NewThread: { project?: string }; NewProject: { retry?: string }; Settings: undefined; Changes: { thread: string } };
+type Screens = { Threads: undefined; Chat: { thread: string }; NewThread: { project?: string; computer?: string }; NewProject: { retry?: string }; Settings: undefined; Changes: { thread: string } };
 const Stack = createNativeStackNavigator<Screens>();
 
 /** A thread that moves to another computer while it is open goes on in place: the same screen, on its new id. */
@@ -51,9 +51,9 @@ function Paired(props: { computer: Computer | null; onLeave: () => void; onShut:
     <SessionProvider link={link} onShut={props.onShut}>
       <OverSheets.Provider value={<ConfirmSheet />}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="Threads">{({ navigation }) => <ThreadsScreen onOpen={(thread) => navigation.navigate("Chat", { thread })} onNew={(project) => navigation.navigate("NewThread", { project })} onNewProject={(retry) => navigation.navigate("NewProject", { retry })} onTab={(tab) => tab === "settings" && navigation.navigate("Settings")} />}</Stack.Screen>
+        <Stack.Screen name="Threads">{({ navigation }) => <ThreadsScreen onOpen={(thread) => navigation.navigate("Chat", { thread })} onNew={(project, computer) => navigation.navigate("NewThread", { project, computer })} onNewProject={(retry) => navigation.navigate("NewProject", { retry })} onTab={(tab) => tab === "settings" && navigation.navigate("Settings")} />}</Stack.Screen>
         <Stack.Screen name="Settings" options={{ animation: "none" }}>{({ navigation }) => <SettingsScreen computer={computer} onTab={(tab) => tab === "threads" && navigation.popTo("Threads")} onNew={() => navigation.navigate("NewThread", {})} onLeave={props.onLeave} />}</Stack.Screen>
-        <Stack.Screen name="NewThread">{({ navigation, route }) => <NewThreadScreen project={route.params.project} onBack={() => navigation.goBack()} onNewProject={() => navigation.navigate("NewProject", {})} onStarted={(thread) => navigation.replace("Chat", { thread })} />}</Stack.Screen>
+        <Stack.Screen name="NewThread">{({ navigation, route }) => <NewThreadScreen project={route.params.project} computer={route.params.computer} onBack={() => navigation.goBack()} onNewProject={() => navigation.navigate("NewProject", {})} onStarted={(thread) => navigation.replace("Chat", { thread })} />}</Stack.Screen>
         <Stack.Screen name="NewProject">{({ navigation, route }) => <NewProjectScreen retry={route.params.retry} onBack={() => navigation.goBack()} onStarted={(thread) => (navigation.popTo("Threads"), navigation.navigate("Chat", { thread }))} onCloned={(project) => (navigation.popTo("Threads"), navigation.navigate("NewThread", { project }))} />}</Stack.Screen>
         <Stack.Screen name="Chat">{({ navigation, route }) => <ChatAt thread={route.params.thread} onBack={() => navigation.goBack()} onChanges={(thread) => navigation.navigate("Changes", { thread })} />}</Stack.Screen>
         <Stack.Screen name="Changes">{({ navigation, route }) => <ChangesAt thread={route.params.thread} onBack={() => navigation.goBack()} />}</Stack.Screen>

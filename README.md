@@ -118,6 +118,7 @@ needs a development build on a phone (`npx expo run:android`, or
 - `src/ui/`: the parts of those screens. `Sheet` is the one every menu and card
   comes up in, `GrowingInput` the box every message is written in, and
   `LiveStrip` the line over it that says what works.
+- `src/begun.ts`: threads this phone just started, until their first message.
 
 ## Rules that matter
 

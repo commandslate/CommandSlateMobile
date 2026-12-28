@@ -5,7 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { span } from "../ui/ChatParts";
 import { AgentMark, ProjectTile } from "../ui/Marks";
-import { TAB_BAR_SPACE, TabBar, type Tab } from "../ui/TabBar";
+import { TabBar, useTabBarSpace, type Tab } from "../ui/TabBar";
 import { useSession } from "../session";
 import { tap } from "../touch";
 import { SearchSheet } from "../ui/MoreSheets";
@@ -173,6 +173,7 @@ type Part = { key: string; title: string; project: boolean; id?: string; count: 
 /** Every open thread: those waiting on the operator first, then each project's, as the desktop's side rail has them. */
 export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: (project?: string) => void; onTab: (tab: Tab) => void }) {
   const { c } = useTheme();
+  const foot = useTabBarSpace();
   const { threads, projects, rows, offline, engine, demo } = useSession();
   const [held, setHeld] = useState<string | null>(null);
   const heldThread = held ? threads?.find((one) => one.id === held) : undefined;
@@ -244,7 +245,7 @@ export function ThreadsScreen(props: { onOpen: (thread: string) => void; onNew: 
         sections={sections}
         keyExtractor={(thread, index) => `${index}:${thread.id}`}
         stickySectionHeadersEnabled={false}
-        contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: TAB_BAR_SPACE }}
+        contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: foot }}
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
           <View>

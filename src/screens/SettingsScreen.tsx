@@ -11,7 +11,7 @@ import { setLook, space, TOUCH, type, useLook, useTheme, type Look } from "../th
 import { AgentMark, ProjectTile } from "../ui/Marks";
 import { ArchiveSheet, InsightsSheet, UsageLines } from "../ui/MoreSheets";
 import { Banner } from "../ui/parts";
-import { TAB_BAR_SPACE, TabBar, type Tab } from "../ui/TabBar";
+import { TabBar, useTabBarSpace, type Tab } from "../ui/TabBar";
 import type { Act, SpacePrefs } from "../wire";
 import { words as t } from "../words";
 
@@ -48,6 +48,7 @@ function Line(props: { first?: boolean; title: string; value?: string; icon?: Re
 /** The app's settings: the computer it is paired with, alerts, how it looks, and what the computer has. */
 export function SettingsScreen(props: { computer: Computer | null; onTab: (tab: Tab) => void; onNew: () => void; onLeave: () => void }) {
   const { c } = useTheme();
+  const foot = useTabBarSpace();
   const { demo, offline, engine, alerts, setAlerts, agents, projects, threads, rows, ask } = useSession();
   // A project's settings are reached through one of its threads: a phone names no folder.
   const spaces = useMemo(() => {
@@ -97,7 +98,7 @@ export function SettingsScreen(props: { computer: Computer | null; onTab: (tab: 
   return (
     <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: c.list }}>
       {demo ? <Banner tone="note" words={t.demoBanner} /> : offline ? <Banner words={t.offline} /> : engine ? null : <Banner words={t.engineRestarting} />}
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: space.xl, gap: space.xxl, paddingBottom: TAB_BAR_SPACE }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: space.xl, gap: space.xxl, paddingBottom: foot }}>
         <Text accessibilityRole="header" style={{ color: c.text, fontSize: type.headline, fontWeight: "600" }}>
           {t.settings}
         </Text>

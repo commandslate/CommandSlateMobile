@@ -10,13 +10,25 @@ export type Tab = "threads" | "settings";
 /** Where the bar is shown from; none of its tabs is lit on a screen that is none of them. */
 export type Place = Tab | "new" | "none";
 
+/** One tab, wide enough to hit without looking and no wider. */
+const TAB = { width: 64, height: 48 } as const;
+const RIM = 1;
+const INSET = 6;
+
+/** How far the bar floats over the screen's foot, clear of the system's own bar. */
+const lifted = (bottom: number): number => Math.max(bottom, space.lg) + space.sm;
+
 /** How much a screen leaves clear at its foot, so its last row is not under the bar. */
-export const TAB_BAR_SPACE = 96;
+export function useTabBarSpace(): number {
+  const { bottom } = useSafeAreaInsets();
+  return lifted(bottom) + TAB.height + 2 * (INSET + RIM) + space.xl;
+}
 
 /**
  * The app's three places as one bubble that floats over the screen's foot:
- * the threads, a new thread and the settings. Icons alone, evenly spread; only the place you are on
- * is lit, on a lighter bubble inside it. What is behind shows
+ * the threads, a new thread and the settings. It is as wide as its three icons
+ * and stands in the middle; the list beside it still takes a touch. Only the
+ * place you are on is lit, on a lighter bubble inside it. What is behind shows
  * faintly through, as glass does.
  */
 export function TabBar(props: { at: Place; waiting?: number; canNew: boolean; onTab: (tab: Tab) => void; onNew: () => void }) {
@@ -28,7 +40,7 @@ export function TabBar(props: { at: Place; waiting?: number; canNew: boolean; on
   const tab = (id: Place, label: string, Icon: typeof Settings, onPress: () => void, badge = 0, off = false) => {
     const on = props.at === id;
     return (
-      <Pressable accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={label} disabled={off} onPress={() => (tap(), onPress())} style={({ pressed }) => ({ flex: 1, alignItems: "center", justifyContent: "center", height: 48, borderRadius: 24, backgroundColor: on ? (dark ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.07)") : "transparent", opacity: off ? 0.35 : pressed ? 0.6 : 1 })}>
+      <Pressable accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={label} disabled={off} onPress={() => (tap(), onPress())} style={({ pressed }) => ({ ...TAB, alignItems: "center", justifyContent: "center", borderRadius: TAB.height / 2, backgroundColor: on ? (dark ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.07)") : "transparent", opacity: off ? 0.35 : pressed ? 0.6 : 1 })}>
         <View>
           <Icon size={23} color={on ? c.accent : c.text3} strokeWidth={on ? 2.4 : 2} />
           {badge > 0 ? (
@@ -41,8 +53,8 @@ export function TabBar(props: { at: Place; waiting?: number; canNew: boolean; on
     );
   };
   return (
-    <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, bottom: Math.max(bottom, space.lg) + 4, paddingHorizontal: space.xl }}>
-      <View accessibilityRole="tablist" style={{ flexDirection: "row", alignItems: "center", gap: 4, padding: 6, borderRadius: 30, borderWidth: 1, borderColor: rim, backgroundColor: glass, ...lift }}>
+    <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, bottom: lifted(bottom), alignItems: "center" }}>
+      <View accessibilityRole="tablist" style={{ flexDirection: "row", alignItems: "center", gap: space.sm, padding: INSET, borderRadius: TAB.height / 2 + INSET + RIM, borderWidth: RIM, borderColor: rim, backgroundColor: glass, ...lift }}>
         {tab("threads", t.tabThreads, MessagesSquare, () => props.onTab("threads"), props.waiting)}
         {tab("new", t.newThread, SquarePen, props.onNew, 0, !props.canNew)}
         {tab("settings", t.tabSettings, Settings, () => props.onTab("settings"))}

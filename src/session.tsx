@@ -159,6 +159,8 @@ export function SessionProvider(props: { link: Link; onShut: (why: "revoked" | "
           } else if (news.event === "gone") setGone(true);
           // An event a newer computer sends and this app does not know is passed over.
           else if (news.event === "chat") {
+            // One on another computer is back when that computer is.
+            setGone(false);
             const next = applyUpdate(held.current, news.data);
             // It does not follow from what is held, so the stream starts over with a whole one.
             if (next) hold(next);

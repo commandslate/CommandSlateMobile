@@ -90,7 +90,7 @@ export function NewProjectScreen(props: { retry?: string; onBack: () => void; on
       projectAsked.set(done.making!, { link: draft.link, cloneName: called, named: true, environment: runs.environment });
       setGoing({ id: done.making!, name: called });
     } catch (error) {
-      setRefused(error instanceof NotDone && error.message ? t.projectNotMade(error.message) : t.projectNotMadeUnknown);
+      setRefused(error instanceof NotDone && error.refused === "offline" ? t.projectUnheard : error instanceof NotDone && error.message ? t.projectNotMade(error.message) : t.projectNotMadeUnknown);
     }
     setBusy(false);
   };

@@ -33,7 +33,7 @@ export function NewThreadScreen(props: { project?: string; onBack: () => void; o
       props.onStarted(await start(project.id, { ...reply, ...runs.tuned, ...(runs.environment ? { environment: runs.environment } : {}), ...(repos.length > 0 ? { repos, ...(local ? { local: true as const } : {}) } : {}) }));
       return true;
     } catch (error) {
-      setRefused(error instanceof NotDone && error.message ? t.notStarted(error.message) : t.notStartedUnknown);
+      setRefused(error instanceof NotDone && error.refused === "offline" ? t.startUnheard : error instanceof NotDone && error.message ? t.notStarted(error.message) : t.notStartedUnknown);
       return false;
     }
   };
